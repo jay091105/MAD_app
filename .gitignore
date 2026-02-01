@@ -1,0 +1,95 @@
+############################
+# General
+############################
+*.log
+*.tmp
+*.swp
+*.class
+.DS_Store
+Thumbs.db
+
+############################
+# IDE / Editor
+############################
+.idea/
+*.iml
+*.ipr
+*.iws
+
+.vscode/
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/tasks.json
+
+############################
+# Flutter / Dart
+############################
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+**/doc/api/
+
+############################
+# Android (ONLY)
+############################
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/captures/
+android/.idea/
+android/.kotlin/
+
+############################
+# Environment Variables
+############################
+.env
+.env.*
+
+############################
+# Gradle
+############################
+.gradle/
+gradlew
+gradlew.bat
+gradle/wrapper/gradle-wrapper.jar
+
+############################
+# Python (CRITICAL)
+############################
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments (ROOT + BACKEND)
+env/
+venv/
+ENV/
+backend/venv/
+
+############################
+# OCR / ML Models (CRITICAL)
+############################
+easyocr_models/
+easyocr_model/
+backend/easyocr_model/
+*.pth
+*.pt
+
+############################
+# Jupyter Notebook
+############################
+.ipynb_checkpoints/
+
+############################
+# User-specific
+############################
+*.sublime-workspace
+*.sublime-project
