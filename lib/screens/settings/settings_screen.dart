@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../services/theme_service.dart';
 import '../../services/auth_service.dart';
 import '../../config/routes.dart';
+import '../../config/app_theme.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -14,13 +15,21 @@ class SettingsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Settings'),
+        title: Row(
+          children: [
+            Icon(Icons.settings_rounded, color: AppTheme.primaryBlue, size: 28),
+            const SizedBox(width: 10),
+            Text('Settings', style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
       ),
       body: ListView(
         children: [
           _buildSectionHeader(context, 'Appearance'),
           SwitchListTile(
-            title: const Text('Dark Mode'),
+            title: const Text('Dark Mode', style: TextStyle(fontWeight: FontWeight.bold)),
             subtitle: const Text('Enable dark theme across the app'),
             value: themeService.isDarkMode,
             onChanged: (value) {
@@ -28,23 +37,36 @@ class SettingsScreen extends StatelessWidget {
             },
             secondary: Icon(
               themeService.isDarkMode ? Icons.dark_mode : Icons.light_mode,
-              color: Theme.of(context).colorScheme.primary,
+              color: AppTheme.primaryBlue,
             ),
           ),
           const Divider(),
           _buildSectionHeader(context, 'Account'),
           ListTile(
-            leading: const Icon(Icons.person_outline),
-            title: const Text('Edit Profile'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryBlue.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.person_outline, color: AppTheme.primaryBlue),
+            ),
+            title: Text('Edit Profile', style: TextStyle(fontWeight: FontWeight.bold)),
+            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryBlue),
             onTap: () => Navigator.pushNamed(context, Routes.editProfile),
           ),
           ListTile(
-            leading: const Icon(Icons.lock_outline),
-            title: const Text('Change Password'),
-            trailing: const Icon(Icons.chevron_right),
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryBlue.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.lock_outline, color: AppTheme.primaryBlue),
+            ),
+            title: Text('Change Password', style: TextStyle(fontWeight: FontWeight.bold)),
+            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryBlue),
             onTap: () {
-              // Trigger password change OTP flow
               authService.requestPasswordChange().then((_) {
                 if (!context.mounted) return;
                 Navigator.pushNamed(context, Routes.otp, arguments: {
@@ -62,26 +84,43 @@ class SettingsScreen extends StatelessWidget {
           const Divider(),
           _buildSectionHeader(context, 'General'),
           ListTile(
-            leading: const Icon(Icons.notifications_none),
-            title: const Text('Notifications'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () {
-              // Placeholder for notification settings
-            },
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryBlue.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.notifications_none, color: AppTheme.primaryBlue),
+            ),
+            title: Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
+            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryBlue),
+            onTap: () {},
           ),
           ListTile(
-            leading: const Icon(Icons.language),
-            title: const Text('Language'),
-            trailing: const Text('English (US)'),
-            onTap: () {
-              // Placeholder for language settings
-            },
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryBlue.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.language, color: AppTheme.primaryBlue),
+            ),
+            title: Text('Language', style: TextStyle(fontWeight: FontWeight.bold)),
+            trailing: Text('English (US)', style: TextStyle(color: AppTheme.primaryBlue)),
+            onTap: () {},
           ),
           const Divider(),
           _buildSectionHeader(context, 'Danger Zone'),
           ListTile(
-            leading: const Icon(Icons.logout, color: Colors.red),
-            title: const Text('Logout', style: TextStyle(color: Colors.red)),
+            leading: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.logout, color: Colors.red),
+            ),
+            title: Text('Logout', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
             onTap: () async {
               final confirmed = await showDialog<bool>(
                 context: context,
@@ -112,7 +151,7 @@ class SettingsScreen extends StatelessWidget {
           Center(
             child: Text(
               'VisiScan v1.0.0',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: TextStyle(color: Colors.grey[600]),
             ),
           ),
           const SizedBox(height: 20),
@@ -123,13 +162,13 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
       child: Text(
-        title,
+        title.toUpperCase(),
         style: TextStyle(
-          fontSize: 14,
+          fontSize: 13,
           fontWeight: FontWeight.bold,
-          color: Theme.of(context).colorScheme.primary,
+          color: AppTheme.primaryBlue,
           letterSpacing: 1.2,
         ),
       ),

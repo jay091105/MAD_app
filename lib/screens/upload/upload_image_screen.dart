@@ -17,6 +17,8 @@ class UploadImageScreen extends StatefulWidget {
 
 class _UploadImageScreenState extends State<UploadImageScreen> {
   bool _loading = false;
+  bool _showError = true; // Toggle for error visibility
+  String? _errorMessage;
   final ImagePickerService _pickerService = ImagePickerService();
   final OcrApiService _ocrService = OcrApiService();
 
@@ -31,23 +33,22 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
   }
 
   Future<void> _processImage(File image) async {
-    setState(() => _loading = true);
+    setState(() { _loading = true; _errorMessage = null; });
 
     try {
       final text = await _ocrService.sendImage(image);
-      
       if (mounted) {
         if (text.startsWith("Error") || text == "No text detected") {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(text), backgroundColor: AppTheme.errorRed),
-          );
+          setState(() { _errorMessage = text; });
+          if (_showError) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(text), backgroundColor: AppTheme.errorRed),
+            );
+          }
         } else {
           final ocrResult = OcrResult.fromRawText(text);
           final suggestedTitle = ocrResult.suggestedTitle;
-          
-          // Auto-save to scan history with smart title
           await context.read<ScanService>().saveScan(suggestedTitle ?? "Untitled Scan", text);
-
           if (mounted) {
             Navigator.pushReplacementNamed(context, Routes.card, arguments: {
               'company': ocrResult.company,
@@ -61,9 +62,12 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Failed to process image"), backgroundColor: AppTheme.errorRed),
-        );
+        setState(() { _errorMessage = "Failed to process image"; });
+        if (_showError) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Failed to process image"), backgroundColor: AppTheme.errorRed),
+          );
+        }
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -73,10 +77,17 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Scan Document"),
+        title: Row(
+          children: [
+            Icon(Icons.document_scanner_rounded, color: AppTheme.primaryBlue, size: 28),
+            const SizedBox(width: 10),
+            const Text("Scan Document", style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
       ),
       body: Stack(
         children: [
@@ -84,76 +95,88 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
             child: Column(
               children: [
-                const SizedBox(height: 20),
-                _buildCaptureArea(isDark),
+                const SizedBox(height: 12),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
+                  color: Theme.of(context).cardTheme.color,
+                  child: Container(
+                    height: 400,
+                    width: double.infinity,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryBlue.withOpacity(0.08),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.camera_alt_rounded, size: 48, color: AppTheme.primaryBlue),
+                        ),
+                        const SizedBox(height: 32),
+                        Text(
+                          "Ready to Scan",
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.primaryBlue,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 40),
+                          child: Text(
+                            "Capture or upload a document to extract text using AI.",
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                        const SizedBox(height: 40),
+                        ElevatedButton.icon(
+                          onPressed: _loading ? null : () => _showPickOptions(),
+                          icon: const Icon(Icons.add_a_photo_rounded, size: 20),
+                          label: const Text("Scan Document", style: TextStyle(fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryBlue,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(220, 56),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                        ),
+                        if (_errorMessage != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16.0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.error_outline, color: AppTheme.errorRed, size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _errorMessage!,
+                                    style: TextStyle(color: AppTheme.errorRed, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                                Switch(
+                                  value: _showError,
+                                  onChanged: (val) {
+                                    setState(() { _showError = val; });
+                                  },
+                                  activeColor: AppTheme.errorRed,
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
           if (_loading) _buildLoadingOverlay(isDark),
         ],
-      ),
-    );
-  }
-
-  Widget _buildCaptureArea(bool isDark) {
-    return Center(
-      child: GestureDetector(
-        onTap: _loading ? null : () => _showPickOptions(),
-        child: Container(
-          height: 400,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardTheme.color,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(
-              color: isDark ? AppTheme.darkBorder : AppTheme.borderColor,
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.3 : 0.05),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryEmerald.withOpacity(0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.document_scanner_rounded, size: 48, color: AppTheme.primaryEmerald),
-              ),
-              const SizedBox(height: 32),
-              Text(
-                "Instant Scan",
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 12),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: Text(
-                  "Capture or upload a document to automatically extract text using AI.",
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-              const SizedBox(height: 40),
-              ElevatedButton.icon(
-                onPressed: _loading ? null : () => _showPickOptions(),
-                icon: const Icon(Icons.add_a_photo_rounded, size: 18),
-                label: const Text("Select Document"),
-                style: ElevatedButton.styleFrom(
-                  minimumSize: const Size(220, 56),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

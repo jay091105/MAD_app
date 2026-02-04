@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../config/app_theme.dart';
 import '../../config/routes.dart';
 import '../../widgets/bottom_nav_bar.dart';
@@ -27,50 +29,64 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
-    final scanService = context.watch<ScanService>();
     final name = auth.currentUser?.name.split(' ').first ?? "User";
+    final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
       appBar: AppBar(title: const Text("VisiScan")),
-      body: RefreshIndicator(
-        onRefresh: scanService.fetchScans,
-        color: AppTheme.primaryEmerald,
-        child: ListView(
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text("Hello, $name",
-                style: Theme.of(context).textTheme.headlineLarge),
-            const SizedBox(height: 24),
-
-            _buildStats(scanService.scans.length),
-            const SizedBox(height: 32),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text("Recent Activity"),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, Routes.saved),
-                  child: const Text("View All"),
-                ),
-              ],
+      body: user == null
+          ? const Center(child: Text("User not authenticated"))
+          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(user.uid)
+                  .collection('scans')
+                  .snapshots(),
+              builder: (context, snapshot) {
+                final count = snapshot.hasData ? snapshot.data!.docs.length : 0;
+                final docs = snapshot.hasData ? snapshot.data!.docs : [];
+                return ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    Text("Hello, $name",
+                        style: Theme.of(context).textTheme.headlineLarge),
+                    const SizedBox(height: 24),
+                    _buildStats(count),
+                    const SizedBox(height: 32),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text("Recent Activity"),
+                        TextButton(
+                          onPressed: () => Navigator.pushNamed(context, Routes.saved),
+                          child: const Text("View All"),
+                        ),
+                      ],
+                    ),
+                    if (snapshot.connectionState == ConnectionState.waiting)
+                      const Padding(
+                        padding: EdgeInsets.all(40),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (count == 0)
+                      const Text("No scans yet")
+                    else
+                      ...docs.take(5).map((doc) {
+                        final data = doc.data();
+                        final scan = ScanModel(
+                          id: doc.id,
+                          title: data['title'] ?? 'Untitled',
+                          text: data['text'] ?? '',
+                          createdAt: data['createdAt'] is Timestamp
+                              ? (data['createdAt'] as Timestamp).toDate()
+                              : DateTime.tryParse(data['createdAt']?.toString() ?? '') ?? DateTime.now(),
+                        );
+                        return _buildRecentItem(context, scan);
+                      }),
+                  ],
+                );
+              },
             ),
-
-            if (scanService.isLoading && scanService.scans.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(40),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (scanService.scans.isEmpty)
-              const Text("No scans yet")
-            else
-              ...scanService.scans
-                  .take(5)
-                  .map((scan) => _buildRecentItem(context, scan)),
-          ],
-        ),
-      ),
       bottomNavigationBar: const BottomNavBar(),
     );
   }

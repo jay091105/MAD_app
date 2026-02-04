@@ -82,88 +82,104 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  "Create Account",
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                    letterSpacing: -1.0,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  "Join VisiScan and organize your world with AI-powered clarity.",
-                  style: TextStyle(fontSize: 15, color: AppTheme.textSecondary),
-                ),
-                const SizedBox(height: 48),
-                
-                // Name Field
-                TextFormField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    hintText: "Full name",
-                    prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-                  ),
-                  validator: Validators.validateName,
-                ),
-                const SizedBox(height: 20),
-                
-                // Email Field
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    hintText: "Email address",
-                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                  ),
-                  validator: Validators.validateEmail,
-                ),
-                const SizedBox(height: 20),
-                
-                // Password Field
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    hintText: "Password",
-                    prefixIcon: Icon(Icons.lock_open_rounded, size: 20),
-                  ),
-                  validator: Validators.validatePassword,
-                ),
-                const SizedBox(height: 20),
-
-                // Confirm Password Field
-                TextFormField(
-                  controller: _confirmPasswordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    hintText: "Confirm password",
-                    prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
-                  ),
-                  validator: (value) => Validators.validateConfirmPassword(value, _passwordController.text),
-                ),
-                const SizedBox(height: 48),
-                
-                // Register Button
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _handleRegister,
-                  child: _isLoading 
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentGreen))
-                    : const Text("Register"),
-                ),
                 const SizedBox(height: 32),
-                
+                Row(
+                  children: [
+                    Icon(Icons.person_add_rounded, color: AppTheme.primaryBlue, size: 32),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        "Create Account",
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryBlue,
+                          letterSpacing: -1.0,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "Join Complete and organize your documents with AI-powered clarity.",
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 24),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  color: Theme.of(context).cardTheme.color,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                    child: Column(
+                      children: [
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: const InputDecoration(
+                            hintText: "Full name",
+                            prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
+                          ),
+                          validator: Validators.validateName,
+                        ),
+                        const SizedBox(height: 20),
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            hintText: "Email address",
+                            prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                          ),
+                          validator: Validators.validateEmail,
+                        ),
+                        const SizedBox(height: 20),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            hintText: "Password",
+                            prefixIcon: Icon(Icons.lock_open_rounded, size: 20),
+                          ),
+                          validator: Validators.validatePassword,
+                        ),
+                        const SizedBox(height: 20),
+                        TextFormField(
+                          controller: _confirmPasswordController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            hintText: "Confirm password",
+                            prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
+                          ),
+                          validator: (value) => Validators.validateConfirmPassword(value, _passwordController.text),
+                        ),
+                        const SizedBox(height: 32),
+                        ElevatedButton(
+                          onPressed: _isLoading ? null : _handleRegister,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryBlue,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 56),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                          child: _isLoading
+                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentGreen))
+                              : const Text("Create Account", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     const Text(
                       "Already have an account? ",
-                      style: TextStyle(color: AppTheme.textSecondary),
+                      style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text("Sign in"),
+                      child: const Text("Sign In", style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),

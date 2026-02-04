@@ -34,6 +34,7 @@ Thumbs.db
 build/
 coverage/
 **/doc/api/
+pubspec.lock
 
 ############################
 # Android (ONLY)
@@ -45,12 +46,26 @@ android/local.properties
 android/captures/
 android/.idea/
 android/.kotlin/
+android/.cxx/
+android/key.properties
+android/**/*.keystore
+android/**/*.jks
 
 ############################
-# Environment Variables
+# Python
+############################
+backend/__pycache__/
+backend/*.pyc
+backend/venv/
+backend/.env
+backend/easyocr_models/
+
+############################
+# Environment Variables & Secrets
 ############################
 .env
 .env.*
+firebase_service_account.json
 
 ############################
 # Gradle
@@ -58,40 +73,3 @@ android/.kotlin/
 .gradle/
 gradlew
 gradlew.bat
-gradle/wrapper/gradle-wrapper.jar
-
-############################
-# Python (CRITICAL)
-############################
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-
-# Virtual environments (ROOT + BACKEND)
-env/
-venv/
-ENV/
-backend/venv/
-
-############################
-# OCR / ML Models (CRITICAL)
-############################
-easyocr_models/
-easyocr_model/
-backend/easyocr_model/
-*.pth
-*.pt
-
-############################
-# Jupyter Notebook
-############################
-.ipynb_checkpoints/
-
-############################
-# User-specific
-############################
-*.sublime-workspace
-*.sublime-project
-
-backend/firebase_service_account.json

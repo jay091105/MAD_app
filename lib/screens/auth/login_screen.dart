@@ -79,91 +79,93 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 60),
-                const Text(
-                  "Welcome to VisiScan",
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary,
-                    height: 1.1,
-                    letterSpacing: -1.0,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  "Sign in to continue your intelligent document archive.",
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 15),
-                ),
                 const SizedBox(height: 48),
-                    // Removed Google Sign In Button
-                // Email Field
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    hintText: "Email address",
-                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                  ),
-                  validator: Validators.validateEmail,
+                Row(
+                  children: [
+                    Icon(Icons.document_scanner_rounded, color: AppTheme.primaryBlue, size: 32),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        "Sign In",
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: AppTheme.primaryBlue,
+                          letterSpacing: -1.0,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                // Password Field
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    hintText: "Password",
-                    prefixIcon: Icon(Icons.lock_open_rounded, size: 20),
-                  ),
-                  validator: Validators.validatePassword,
+                const SizedBox(height: 8),
+                Text(
+                  "Access your secure document archive.",
+                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 16, fontWeight: FontWeight.w500),
                 ),
-                const SizedBox(height: 12),
-                
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => Navigator.pushNamed(context, Routes.forgotPassword),
-                    child: const Text("Forgot password?"),
+                const SizedBox(height: 32),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  color: Theme.of(context).cardTheme.color,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                    child: Column(
+                      children: [
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            hintText: "Email address",
+                            prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
+                          ),
+                          validator: Validators.validateEmail,
+                        ),
+                        const SizedBox(height: 20),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            hintText: "Password",
+                            prefixIcon: Icon(Icons.lock_open_rounded, size: 20),
+                          ),
+                          validator: Validators.validatePassword,
+                        ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () => Navigator.pushNamed(context, Routes.forgotPassword),
+                            child: Text("Forgot password?"),
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        ElevatedButton(
+                          onPressed: _isLoading ? null : _handleLogin,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryBlue,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size(double.infinity, 56),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                          child: _isLoading
+                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : Text("Sign In", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 32),
-                
-                // Login Button
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _handleLogin,
-                  child: _isLoading 
-                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text("Sign in"),
-                ),
-                const SizedBox(height: 24),
-                
-                Row(
-                  children: [
-                    Expanded(child: Divider(color: Colors.grey.withOpacity(0.3))),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: Text("OR", style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                    Expanded(child: Divider(color: Colors.grey.withOpacity(0.3))),
-                  ],
-                ),
-                const SizedBox(height: 24),
-
-                // ...existing code...
-                
-                const SizedBox(height: 40),
-                
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
-                      "New here? ",
-                      style: TextStyle(color: AppTheme.textSecondary),
+                    Text(
+                      "New to Complete? ",
+                      style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pushNamed(context, Routes.register),
-                      child: const Text("Create an account"),
+                      child: Text("Create Account", style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),

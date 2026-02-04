@@ -12,3 +12,15 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Flutter build outputs
+app/build/
+build/
+
+# IDE files
+.idea/
+*.iml
+
+# Misc
+.DS_Store
+Thumbs.db

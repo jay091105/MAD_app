@@ -42,17 +42,21 @@ class OcrApiService {
         return text.trim().isEmpty ? "No text detected" : text;
       }
 
+      // Log error response body for debugging
+      print("OCR API error ${response.statusCode}: ${response.body}");
+
       if (response.statusCode == 401) {
         return "Unauthorized: Firebase session expired";
       }
 
       try {
         final data = json.decode(response.body);
-        return "Error: ${data['message'] ?? response.statusCode}";
+        return "Error: ${data['error'] ?? data['message'] ?? response.statusCode}";
       } catch (_) {
         return "Server Error: ${response.statusCode}";
       }
     } catch (e) {
+      print("OCR API connection error: $e");
       return "Connection Error: $e";
     }
   }

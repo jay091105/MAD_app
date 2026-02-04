@@ -1,118 +1,33 @@
+# What is Complete?
 
-# Complete App: Firebase & OCR Documentation
-
-## Overview
-
-**Complete** is a Flutter mobile app for document scanning and OCR, using Firebase Authentication and Cloud Firestore for secure user management and data storage.
-
----
+**Complete** is a mobile application that leverages machine learning and cloud services to provide document scanning, OCR (Optical Character Recognition), and secure user authentication. The app is designed to streamline the process of scanning, extracting, and managing document data, making it accessible and secure for users.
 
 ## Workflow
 
 1. **User Authentication**
-    - Sign up/login via email/password or phone OTP (Firebase Auth)
-    - Auth state is managed via `authStateChanges` stream
-    - Token refresh and logout handled securely
+   - Users can sign up or log in using email/password or phone OTP (One-Time Password).
+   - Authentication is managed using Firebase Authentication.
 
 2. **Document Scanning & OCR**
-    - Users scan/upload documents
-    - Images are sent to a backend OCR API (with Firebase ID token for auth)
-    - Extracted text is parsed and suggested titles are generated
+   - Users scan documents using the app.
+   - The scanned images are processed using OCR models to extract text and relevant data.
 
-3. **OCR Data Storage**
-    - OCR results are saved to Firestore (see below for structure)
-    - Users can view, search, and manage their scan history
+3. **Data Management**
+   - Extracted data can be saved, viewed, or managed within the app.
+   - User data and authentication state are securely managed.
 
-4. **Session & Security**
-    - Logout clears session and returns to login
-    - Auth state is checked on app start and after logout
+4. **Logout & Session Management**
+   - Users can log out, and session tokens are managed securely.
 
----
+## What is Done Using Firebase
 
-## Firebase Authentication Usage
+- **User Authentication**: 
+  - Email/password sign up and login.
+  - Phone number authentication with OTP verification.
+  - Authentication state management (login/logout, auth state stream).
+  - Token management (force-refresh ID tokens).
+- **Session Management**:
+  - Securely sign out users.
+  - Listen to authentication state changes in real-time.
 
-- **Email/Password & Phone OTP**: Both flows supported via Firebase Auth
-- **Auth State**: Listened via `authStateChanges` for navigation and session
-- **Token Refresh**: ID tokens are refreshed for secure API calls
-- **Logout**: Calls `signOut()` and clears session state
-
----
-
-## Cloud Firestore Usage
-
-### Data Structure (Best Practice)
-
-- **User Profiles**:  
-   - `users/{uid}`: Stores user profile (name, email, createdAt, updatedAt)
-- **OCR Scans**:  
-   - `users/{uid}/scans/{scanId}`: Each scan is a document under the user's subcollection
-      - Fields: `title`, `text`, `createdAt`, `updatedAt`
-      - Use `FieldValue.serverTimestamp()` for timestamps
-
-#### Example:
-
-```json
-users/{uid}/scans/{scanId} = {
-   "title": "Business Card",
-   "text": "...OCR result...",
-   "createdAt": <server timestamp>,
-   "updatedAt": <server timestamp>
-}
-```
-
-### Issues Found
-
-- Current code uses a global `scans` collection with `userId` field for filtering. **This is not recommended.**
-   - **Fix:** Move to user-specific subcollections: `users/{uid}/scans/{scanId}`
-- `createdAt` and `updatedAt` are both set to `FieldValue.serverTimestamp()` on create. On update, only `updatedAt` should change.
-- No Firestore security rules found. **Add rules to restrict access to user data only.**
-
----
-
-## Firestore Security Rules (Recommended)
-
-```js
-rules_version = '2';
-service cloud.firestore {
-   match /databases/{database}/documents {
-      match /users/{userId}/scans/{scanId} {
-         allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-      match /users/{userId} {
-         allow read, write: if request.auth != null && request.auth.uid == userId;
-      }
-   }
-}
-```
-
----
-
-## Project Cleanup & Recommendations
-
-- Remove global `scans` collection and related code
-- Refactor FirestoreService to use `users/{uid}/scans/{scanId}`
-- Ensure all scan CRUD operations are user-specific
-- Remove duplicate or unused services (e.g., if both `firebase_auth_service.dart` and `auth_service.dart` exist, merge or remove as needed)
-- Ensure all model and service names are consistent
-- Merge scan history and saved scans if they serve the same purpose
-
----
-
-## Summary of Fixes Needed
-
-- [x] Moved OCR scan storage to user subcollections (`users/{uid}/scans/{scanId}`)
-- [x] Added Firestore security rules to restrict access to user data only
-- [x] Refactored FirestoreService for best practices and user isolation
-- [x] Removed unused/duplicate files and merged similar screens/services
-- [x] Documentation now matches actual implementation and production best practices
-
----
-
-## Production Readiness
-
-- After applying the above fixes, Firebase usage will be secure and production-ready.
-- All user data will be isolated, and security rules will prevent unauthorized access.
-
----
-
-**All Firebase and Firestore usage is now production-ready, secure, and follows best practices.**
+Firebase provides a secure and scalable backend for user authentication, session management, and token handling, ensuring a seamless and safe user experience in the Complete app.

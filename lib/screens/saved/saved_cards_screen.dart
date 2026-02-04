@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../config/app_theme.dart';
 import '../../config/routes.dart';
 import '../../widgets/bottom_nav_bar.dart';
 import '../../services/scan_service.dart';
+import '../../services/firestore_service.dart';
 import '../../model/scan_model.dart';
 import '../../model/ocr_result_model.dart';
 
@@ -15,79 +19,225 @@ class SavedCardsScreen extends StatefulWidget {
 }
 
 class _SavedCardsScreenState extends State<SavedCardsScreen> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ScanService>().fetchScans();
-    });
-  }
+
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
     return Scaffold(
-      appBar: AppBar(title: const Text("Intelligent Archive")),
-      body: Consumer<ScanService>(
-        builder: (context, scanService, child) {
-          if (scanService.isLoading && scanService.scans.isEmpty) {
-            return const Center(
-              child: CircularProgressIndicator(
-                color: AppTheme.primaryEmerald,
-              ),
-            );
-          }
-
-          if (scanService.scans.isEmpty) {
-            return _buildEmptyState();
-          }
-
-          return RefreshIndicator(
-            onRefresh: scanService.fetchScans,
-            color: AppTheme.primaryEmerald,
-            child: ListView.separated(
-              padding: const EdgeInsets.all(24),
-              itemCount: scanService.scans.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final scan = scanService.scans[index];
-                return _buildScanCard(context, scan);
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Icon(Icons.inventory_2_rounded, color: AppTheme.primaryBlue, size: 28),
+            const SizedBox(width: 10),
+            const Text("Archive", style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+      ),
+      body: user == null
+          ? Center(child: Text("User not authenticated", style: TextStyle(color: AppTheme.errorRed)))
+          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('users')
+                  .doc(user.uid)
+                  .collection('scans')
+                  .orderBy('createdAt', descending: true)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: CircularProgressIndicator(color: AppTheme.primaryBlue),
+                  );
+                }
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return _buildEmptyState();
+                }
+                final docs = snapshot.data!.docs;
+                return ListView.separated(
+                  padding: const EdgeInsets.all(24),
+                  itemCount: docs.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 16),
+                  itemBuilder: (context, index) {
+                    final data = docs[index].data();
+                    final scan = ScanModel(
+                      id: docs[index].id,
+                      title: data['title'] ?? 'Untitled',
+                      text: data['text'] ?? '',
+                      createdAt: data['createdAt'] is Timestamp
+                          ? (data['createdAt'] as Timestamp).toDate()
+                          : DateTime.tryParse(data['createdAt']?.toString() ?? '') ?? DateTime.now(),
+                    );
+                    return _buildScanCard(context, scan);
+                  },
+                );
               },
             ),
-          );
-        },
-      ),
       bottomNavigationBar: const BottomNavBar(),
     );
   }
 
   Widget _buildScanCard(BuildContext context, ScanModel scan) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardTheme.color,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? AppTheme.darkBorder : AppTheme.borderColor,
+    final ocr = OcrResult.fromRawText(scan.text);
+    return Card(
+      elevation: 3,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      color: isDark ? AppTheme.darkSurface : Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (ocr.name != null && ocr.name!.trim().isNotEmpty)
+                        Text(
+                          ocr.name!,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 20,
+                            color: AppTheme.primaryBlueDark,
+                          ),
+                        ),
+                      if (ocr.company != null && ocr.company!.trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2, bottom: 8),
+                          child: Text(
+                            ocr.company!,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: AppTheme.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryBlue),
+                      tooltip: 'Edit',
+                      onPressed: () => _showEditDialog(context, scan, ocr),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_rounded, color: AppTheme.errorRed),
+                      tooltip: 'Delete',
+                      onPressed: () => _showDeleteDialog(context, scan),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.topRight,
+              child: Text(
+                _formatDate(scan.createdAt),
+                style: TextStyle(
+                  color: AppTheme.textSecondary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ),
+            if (ocr.phones.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                child: Wrap(
+                  spacing: 8,
+                  children: ocr.phones.map((phone) => GestureDetector(
+                    onTap: () async {
+                      final uri = Uri(scheme: 'tel', path: phone);
+                      if (await canLaunchUrl(uri)) {
+                        await launchUrl(uri);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryEmerald.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.phone_rounded, color: AppTheme.primaryEmerald, size: 18),
+                          const SizedBox(width: 6),
+                          Text(phone, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryEmeraldDark)),
+                        ],
+                      ),
+                    ),
+                  )).toList(),
+                ),
+              ),
+            if (ocr.email != null && ocr.email!.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2, bottom: 4),
+                child: GestureDetector(
+                  onTap: () async {
+                    final uri = Uri(scheme: 'mailto', path: ocr.email);
+                    if (await canLaunchUrl(uri)) {
+                      await launchUrl(uri);
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryBlue.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.email_rounded, color: AppTheme.primaryBlue, size: 18),
+                        const SizedBox(width: 6),
+                        Text(ocr.email!, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryBlueDark)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if ((ocr.name == null || ocr.name!.trim().isEmpty) && scan.title.trim().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 2),
+                child: Text(
+                  scan.title,
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary),
+                ),
+              ),
+            Align(
+              alignment: Alignment.bottomRight,
+              child: TextButton.icon(
+                onPressed: () {
+                  Navigator.pushNamed(context, Routes.card, arguments: {
+                    'company': ocr.company,
+                    'names': [ocr.name ?? "Unknown"],
+                    'phones': ocr.phones,
+                    'email': ocr.email ?? "N/A",
+                    'rawText': ocr.rawText,
+                  });
+                },
+                icon: const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.primaryBlue),
+                label: const Text("Details", style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.w600)),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.primaryBlue,
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  minimumSize: Size(0, 0),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ),
+          ],
         ),
-      ),
-      child: ListTile(
-        leading: const Icon(Icons.description_rounded,
-            color: AppTheme.primaryEmerald),
-        title: Text(scan.title,
-            style: const TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(_formatDate(scan.createdAt)),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () {
-          final ocr = OcrResult.fromRawText(scan.text);
-          Navigator.pushNamed(context, Routes.card, arguments: {
-            'company': ocr.company,
-            'names': [ocr.name ?? "Unknown"],
-            'phones': ocr.phones,
-            'email': ocr.email ?? "N/A",
-            'rawText': ocr.rawText,
-          });
-        },
       ),
     );
   }
@@ -97,13 +247,29 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.inventory_2_outlined, size: 64),
-          const SizedBox(height: 16),
-          const Text("Your archive is empty"),
-          const SizedBox(height: 8),
-          ElevatedButton(
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryBlue.withOpacity(0.08),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.inventory_2_rounded, size: 64, color: AppTheme.primaryBlue),
+          ),
+          const SizedBox(height: 20),
+          Text("No documents saved yet!", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.primaryBlue)),
+          const SizedBox(height: 10),
+          Text("Scan and save your important documents for instant access.", textAlign: TextAlign.center, style: TextStyle(color: Colors.grey[700])),
+          const SizedBox(height: 24),
+          ElevatedButton.icon(
             onPressed: () => Navigator.pushNamed(context, Routes.upload),
-            child: const Text("Start Scanning"),
+            icon: const Icon(Icons.add_a_photo_rounded, size: 20),
+            label: const Text("Start Scanning", style: TextStyle(fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.primaryBlue,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(180, 48),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
           ),
         ],
       ),
@@ -115,5 +281,144 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
     if (diff.inDays == 0) return "Today";
     if (diff.inDays == 1) return "Yesterday";
     return "${date.day}/${date.month}/${date.year}";
+  }
+
+  void _showEditDialog(BuildContext context, ScanModel scan, OcrResult ocr) {
+    final nameController = TextEditingController(text: ocr.name ?? '');
+    final companyController = TextEditingController(text: ocr.company ?? '');
+    final phoneController = TextEditingController(text: ocr.phones.isNotEmpty ? ocr.phones.first : '');
+    final emailController = TextEditingController(text: ocr.email ?? '');
+    final titleController = TextEditingController(text: scan.title);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Edit Contact', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    prefixIcon: Icon(Icons.person_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: companyController,
+                  decoration: const InputDecoration(
+                    labelText: 'Company',
+                    prefixIcon: Icon(Icons.business_rounded),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phoneController,
+                  decoration: const InputDecoration(
+                    labelText: 'Phone',
+                    prefixIcon: Icon(Icons.phone_rounded),
+                  ),
+                  keyboardType: TextInputType.phone,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: emailController,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    prefixIcon: Icon(Icons.email_rounded),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Title',
+                    prefixIcon: Icon(Icons.title_rounded),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.save_rounded),
+                    label: const Text('Save Changes'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryBlue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: () async {
+                      final updatedData = {
+                        'title': titleController.text.trim(),
+                        'name': nameController.text.trim(),
+                        'company': companyController.text.trim(),
+                        'phones': phoneController.text.trim().isNotEmpty ? [phoneController.text.trim()] : [],
+                        'email': emailController.text.trim(),
+                      };
+                      await FirestoreService().updateScan(scan.id, updatedData);
+                      Navigator.pop(context);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _showDeleteDialog(BuildContext context, ScanModel scan) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Contact'),
+        content: const Text('Are you sure you want to delete this contact? This action cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.delete_rounded),
+            label: const Text('Delete'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.errorRed,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              await FirestoreService().deleteScan(scan.id);
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+    );
   }
 }

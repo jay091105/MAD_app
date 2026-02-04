@@ -17,12 +17,10 @@ class ScanService extends ChangeNotifier {
     try {
       final stream = _firestoreService.getUserScans();
       // Listen once and cancel (for one-time fetch)
-      final sub = stream.listen((scanList) {
-        _scans = scanList.map((json) => ScanModel.fromJson(json)).toList();
-        _isLoading = false;
-        notifyListeners();
-        sub.cancel();
-      });
+      final scanList = await stream.first;
+      _scans = scanList.map((json) => ScanModel.fromJson(json)).toList();
+      _isLoading = false;
+      notifyListeners();
     } catch (e) {
       _isLoading = false;
       notifyListeners();
