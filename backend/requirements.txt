@@ -1,0 +1,10 @@
+Flask
+flask-cors
+easyocr
+opencv-python
+numpy
+bcrypt
+pymongo
+python-dotenv
+PyJWT
+pillow

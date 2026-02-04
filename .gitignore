@@ -93,3 +93,5 @@ backend/easyocr_model/
 ############################
 *.sublime-workspace
 *.sublime-project
+
+backend/firebase_service_account.json

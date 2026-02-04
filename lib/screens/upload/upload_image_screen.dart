@@ -46,7 +46,7 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
           final suggestedTitle = ocrResult.suggestedTitle;
           
           // Auto-save to scan history with smart title
-          await context.read<ScanService>().saveScan(suggestedTitle, text);
+          await context.read<ScanService>().saveScan(suggestedTitle ?? "Untitled Scan", text);
 
           if (mounted) {
             Navigator.pushReplacementNamed(context, Routes.card, arguments: {

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
+    // Emerald Theme Colors
+    static const Color primaryEmerald = Color(0xFF34D399); // Emerald 400
+    static const Color primaryEmeraldDark = Color(0xFF059669); // Emerald 700
+    static const Color accentGreen = Color(0xFF10B981); // Emerald 500
   // 🔹 PROFESSIONAL PALETTE (MODERN & CLEAN)
   // Light Mode
   static const Color primaryBackground = Color(0xFFFFFFFF);

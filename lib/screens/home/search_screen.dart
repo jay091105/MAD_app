@@ -157,7 +157,7 @@ class _SearchScreenState extends State<SearchScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _formatDate(scan.timestamp),
+                  _formatDate(scan.createdAt),
                   style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
                 if (_searchQuery.isNotEmpty && scan.text.toLowerCase().contains(_searchQuery.toLowerCase()))

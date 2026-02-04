@@ -9,14 +9,19 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.2.0
+  http: ^1.6.0
   image_picker: ^1.0.4
   path_provider: ^2.1.2
   shared_preferences: ^2.2.2
-  provider: ^6.1.1
+  provider: ^6.0.5
   google_sign_in: ^7.2.0
   font_awesome_flutter: ^10.12.0
   google_fonts: ^6.1.0
+
+  flutter_secure_storage: ^9.0.0
+  firebase_core: ^4.4.0
+  firebase_auth: ^6.1.4
+  cloud_firestore: ^6.1.2
 
 dev_dependencies:
   flutter_test:
@@ -27,10 +32,10 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/visiscan_logo.png
-  fonts:
-    - family: Inter
-      fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
-        - asset: assets/fonts/Inter-Bold.ttf
-        - asset: assets/fonts/Inter-SemiBold.ttf
-        - asset: assets/fonts/Inter-Medium.ttf
+  # fonts:
+  #   - family: Inter
+  #     fonts:
+  #       - asset: assets/fonts/Inter-Regular.ttf
+  #       - asset: assets/fonts/Inter-Bold.ttf
+  #       - asset: assets/fonts/Inter-SemiBold.ttf
+  #       - asset: assets/fonts/Inter-Medium.ttf

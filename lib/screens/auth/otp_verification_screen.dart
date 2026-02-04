@@ -17,6 +17,33 @@ class OtpVerificationScreen extends StatefulWidget {
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
+    Future<void> _handleResendOtp() async {
+      setState(() => _isLoading = true);
+      try {
+        if (widget.type == 'login') {
+          // You may want to prompt for password, or store it securely after login attempt
+          // For demo, show error if password is not available
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Resend OTP for login is not supported without password.')),
+          );
+        } else if (widget.type == 'reset') {
+          await _authService.resendResetOtp(widget.email);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('OTP resent to your email.')),
+            );
+          }
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString()), backgroundColor: Colors.redAccent),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
+      }
+    }
   final _otpController = TextEditingController();
   final _newPasswordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
@@ -43,28 +70,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           Navigator.pushNamedAndRemoveUntil(context, '/dashboard', (route) => false);
         }
       } else if (widget.type == 'reset') {
-        if (!_isOtpVerified) {
-          // Step 1: Verify Reset OTP
-          await _authService.verifyResetOtp(widget.email, _otpController.text);
-          if (mounted) {
-            setState(() {
-              _isOtpVerified = true;
-              _isLoading = false;
-            });
-          }
-        } else {
-          // Step 2: Reset Password
-          await _authService.resetPassword(
-            widget.email,
-            _otpController.text,
-            _newPasswordController.text,
+        // Step 1: Verify Reset OTP
+        await _authService.verifyResetOtp(widget.email, _otpController.text);
+        if (mounted) {
+          Navigator.pushReplacementNamed(
+            context,
+            '/reset-password',
+            arguments: {
+              'email': widget.email,
+              'otp': _otpController.text,
+            },
           );
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text("Password reset successful! Please login.")),
-            );
-            Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
-          }
         }
       } else if (widget.type == 'profile_password') {
         if (!_isOtpVerified) {
@@ -156,6 +172,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                       }
                       return null;
                     },
+                  ),
+
+                if (!_isOtpVerified)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: _isLoading ? null : _handleResendOtp,
+                        child: const Text('Resend OTP'),
+                      ),
+                    ],
                   ),
 
                 if (_isOtpVerified)

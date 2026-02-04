@@ -4,6 +4,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/otp_verification_screen.dart';
+import '../screens/auth/reset_password_screen.dart';
 import '../screens/home/dashboard_screen.dart';
 import '../screens/home/search_screen.dart';
 import '../screens/upload/upload_image_screen.dart';
@@ -14,7 +15,8 @@ import '../screens/profile/edit_profile_screen.dart';
 import '../screens/settings/settings_screen.dart';
 
 class Routes {
-  static const login = '/';
+    static const resetPassword = '/reset-password';
+  static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
   static const otp = '/otp';
@@ -36,6 +38,13 @@ class Routes {
       return OtpVerificationScreen(
         email: args['email'],
         type: args['type'],
+      );
+    },
+    resetPassword: (context) {
+      final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
+      return ResetPasswordScreen(
+        email: args['email'],
+        otp: args['otp'],
       );
     },
     dashboard: (context) => const DashboardScreen(),

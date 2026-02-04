@@ -14,6 +14,16 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+    void _showError(String message) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: AppTheme.errorRed,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        )
+      );
+    }
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -56,34 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _handleGoogleSignIn() async {
-    setState(() => _isLoading = true);
-    final authService = context.read<AuthService>();
-
-    try {
-      await authService.signInWithGoogle();
-      if (mounted && authService.isAuthenticated) {
-        Navigator.pushNamedAndRemoveUntil(context, Routes.dashboard, (route) => false);
-      }
-    } catch (e) {
-      if (mounted) {
-        _showError(e.toString());
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppTheme.errorRed,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-    );
-  }
+  // ...existing code...
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 15),
                 ),
                 const SizedBox(height: 48),
-                
+                    // Removed Google Sign In Button
                 // Email Field
                 TextFormField(
                   controller: _emailController,
@@ -125,7 +108,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   validator: Validators.validateEmail,
                 ),
                 const SizedBox(height: 20),
-                
                 // Password Field
                 TextFormField(
                   controller: _passwordController,
@@ -168,19 +150,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Google Sign In Button
-                OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _handleGoogleSignIn,
-                  icon: const FaIcon(FontAwesomeIcons.google, size: 18, color: Color(0xFFDB4437)),
-                  label: const Text("Sign in with Google"),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(double.infinity, 56),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    side: BorderSide(color: Colors.grey.withOpacity(0.3)),
-                    foregroundColor: AppTheme.textPrimary,
-                    textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                ),
+                // ...existing code...
                 
                 const SizedBox(height: 40),
                 

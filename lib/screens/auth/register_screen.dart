@@ -40,8 +40,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _passwordController.text,
       );
       if (mounted) {
-        // Navigate to login on success as per requirement
-        Navigator.pushReplacementNamed(context, '/');
+        Navigator.pushReplacementNamed(
+          context,
+          '/otp',
+          arguments: {
+            'email': _emailController.text.trim(),
+            'type': 'login',
+          },
+        );
       }
     } catch (e) {
       if (mounted) {

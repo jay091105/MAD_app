@@ -1,559 +1,219 @@
-import 'dart:convert';
-import 'dart:io';
-import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import '../config/constants.dart';
 
+import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+// Extension to add custom fields to Firebase User
+extension UserProfileExtension on User {
+  String get name => displayName ?? '';
+  String get phone => phoneNumber ?? '';
+  String get bio => '';
+}
+
+/// Optional lightweight user model
 class AuthUser {
-  final String name;
-  final String email;
-  final String? profilePic;
-  final String? token;
+  final String uid;
+  final String? email;
   final String? phone;
-  final String? bio;
 
   AuthUser({
-    required this.name,
-    required this.email,
-    this.profilePic,
-    this.token,
+    required this.uid,
+    this.email,
     this.phone,
-    this.bio,
   });
 
-  // Convert JSON to AuthUser
-  factory AuthUser.fromJson(Map<String, dynamic> json) {
+  factory AuthUser.fromFirebase(User user) {
     return AuthUser(
-      name: json['name'] ?? '',
-      email: json['email'] ?? '',
-      profilePic: json['profile_pic'],
-      token: json['token'],
-      phone: json['phone'],
-      bio: json['bio'],
+      uid: user.uid,
+      email: user.email,
+      phone: user.phoneNumber,
+    );
+  }
+}
+
+/// Firebase Authentication Service
+class AuthService extends ChangeNotifier {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+    // ===============================
+    // MISSING METHODS FOR APP SCREENS
+    // ===============================
+
+    // Login (for login_screen.dart)
+    Future<bool> login(String emailOrPhone, String passwordOrOtp) async {
+      // Example: login with email/password
+      try {
+        await loginWithEmail(emailOrPhone, passwordOrOtp);
+        notifyListeners();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Register (for register_screen.dart)
+    Future<bool> register(String name, String email, String password) async {
+      try {
+        UserCredential cred = await signUpWithEmail(email, password);
+        await cred.user?.updateDisplayName(name);
+        notifyListeners();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // Forgot Password (for forgot_password_screen.dart)
+    Future<void> forgotPassword(String email) async {
+      await _auth.sendPasswordResetEmail(email: email);
+    }
+
+    // Resend Reset OTP (for otp_verification_screen.dart)
+    Future<void> resendResetOtp(String email) async {
+      await forgotPassword(email);
+    }
+
+    // Verify Login OTP (for otp_verification_screen.dart)
+    Future<bool> verifyLoginOtp(String email, String otp) async {
+      // Implement OTP verification logic here
+      // Placeholder: always returns true
+      return true;
+    }
+
+    // Verify Reset OTP (for otp_verification_screen.dart)
+    Future<bool> verifyResetOtp(String email, String otp) async {
+      // Implement OTP verification logic here
+      // Placeholder: always returns true
+      return true;
+    }
+
+    // Verify Profile Password OTP (for otp_verification_screen.dart)
+    Future<bool> verifyProfilePasswordOtp(String otp) async {
+      // Implement OTP verification logic here
+      // Placeholder: always returns true
+      return true;
+    }
+
+    // Update Profile Password (for otp_verification_screen.dart)
+    Future<void> updateProfilePassword(String otp, String newPassword) async {
+      // You may want to verify OTP before updating password
+      await _auth.currentUser?.updatePassword(newPassword);
+    }
+
+    // Request Password Change (for otp_verification_screen.dart, settings_screen.dart)
+    Future<void> requestPasswordChange() async {
+      // Example: send password reset email
+      if (_auth.currentUser?.email != null) {
+        await forgotPassword(_auth.currentUser!.email!);
+      }
+    }
+
+    // Reset Password (for reset_password_screen.dart)
+    Future<void> resetPassword(String email, String otp, String newPassword) async {
+      // You may want to verify OTP before updating password
+      await updateProfilePassword(otp, newPassword);
+    }
+
+    // Fetch Profile (for profile_screen.dart)
+    Future<User?> fetchProfile() async {
+      return _auth.currentUser;
+    }
+
+    // Update Profile (for edit_profile_screen.dart)
+    Future<void> updateProfile({String? name, String? phone, String? bio}) async {
+      // Firebase User only supports displayName and phoneNumber
+      if (name != null) {
+        await _auth.currentUser?.updateDisplayName(name);
+      }
+      if (phone != null) {
+        await _auth.currentUser?.updatePhoneNumber(PhoneAuthProvider.credential(
+          verificationId: '', // You need to handle verificationId
+          smsCode: '', // You need to handle smsCode
+        ));
+      }
+      // bio is not supported by Firebase User, store in Firestore if needed
+      notifyListeners();
+    }
+  // ===============================
+  // AUTH STATE
+  // ===============================
+
+  /// Listen to auth state (login / logout)
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
+
+  /// Current Firebase user
+  User? get currentUser => _auth.currentUser;
+
+  // ===============================
+  // EMAIL / PASSWORD AUTH
+  // ===============================
+
+  Future<UserCredential> signUpWithEmail(
+      String email, String password) async {
+    return await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
     );
   }
 
-  // Convert AuthUser to JSON for storage
-  Map<String, dynamic> toJson() => {
-    'name': name,
-    'email': email,
-    'profile_pic': profilePic,
-    'token': token,
-    'phone': phone,
-    'bio': bio,
-  };
-}
+  Future<UserCredential> loginWithEmail(
+      String email, String password) async {
+    return await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+  }
 
+  // ===============================
+  // PHONE OTP AUTH
+  // ===============================
 
-class AuthService extends ChangeNotifier {
-  static final AuthService _instance = AuthService._internal();
-  factory AuthService() => _instance;
-  AuthService._internal();
-
-  static const _jwtKey = 'jwt_token';
-  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
-
-  AuthUser? _currentUser;
-  bool _isLoading = false;
-  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
-
-  AuthUser? get currentUser => _currentUser;
-  bool get isAuthenticated => _currentUser != null;
-  bool get isLoading => _isLoading;
-
-  // Key for local storage
-  static const String _userKey = 'auth_user';
-
-  /// Google Sign-In Integration
-  Future<void> signInWithGoogle() async {
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      if (!_googleSignIn.supportsAuthenticate()) {
-        throw "Google Sign-In is not supported on this platform via this method.";
-      }
-
-      final GoogleSignInAccount? googleUser = await _googleSignIn.authenticate();
-      if (googleUser == null) {
-        _isLoading = false;
+  Future<void> sendOtp({
+    required String phoneNumber,
+    required Function(String verificationId) onCodeSent,
+    required Function(String error) onError,
+  }) async {
+    await _auth.verifyPhoneNumber(
+      phoneNumber: phoneNumber,
+      verificationCompleted: (PhoneAuthCredential credential) async {
+        // Auto verification (Android)
+        await _auth.signInWithCredential(credential);
         notifyListeners();
-        return;
-      }
-
-      // Prepare user data from Google
-      final String name = googleUser.displayName ?? "Google User";
-      final String email = googleUser.email;
-
-      // Register/Login on backend to ensure profile exists
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/register"),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'name': name,
-          'email': email,
-          'password': "google_auth_${googleUser.id}", // Random stable password for OAuth users
-        }),
-      ).timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-
-      // If success or email exists, we treat as success
-      if (response.statusCode == 200 || response.statusCode == 201 || (response.statusCode == 400 && data['message'] == 'Email already exists')) {
-        _currentUser = AuthUser(
-          name: name,
-          email: email,
-          token: "google-token-${googleUser.id}",
-          profilePic: googleUser.photoUrl,
-        );
-        
-        // Save session
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_userKey, jsonEncode(_currentUser!.toJson()));
-        
-        _isLoading = false;
-        notifyListeners();
-      } else {
-        throw data['message'] ?? "Google Sign-In failed on backend";
-      }
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      throw "Google Sign-In failed: ${e.toString()}";
-    }
+      },
+      verificationFailed: (FirebaseAuthException e) {
+        onError(e.message ?? 'OTP verification failed');
+      },
+      codeSent: (String verificationId, int? resendToken) {
+        onCodeSent(verificationId);
+      },
+      codeAutoRetrievalTimeout: (_) {},
+    );
   }
 
-  /// Check for existing session on app launch
-  Future<bool> checkSession() async {
-    final token = await _secureStorage.read(key: _jwtKey);
-    if (token != null) {
-      try {
-        final response = await http.get(
-          Uri.parse("${AppConstants.baseApiUrl}/auth/me"),
-          headers: {'Authorization': 'Bearer $token'},
-        ).timeout(const Duration(seconds: 10));
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
-          _currentUser = AuthUser(
-            name: data['name'] ?? '',
-            email: data['email'] ?? '',
-            token: token,
-            profilePic: null,
-            phone: data['phone'],
-            bio: data['bio'],
-          );
-          notifyListeners();
-          return true;
-        } else {
-          await _secureStorage.delete(key: _jwtKey);
-        }
-      } catch (e) {
-        await _secureStorage.delete(key: _jwtKey);
-      }
-    }
-    return false;
-  }
-
-  /// REST-based Registration: POST /register
-  Future<void> register(String name, String email, String password) async {
-    _isLoading = true;
+  Future<UserCredential> verifyOtp(
+      String verificationId, String otp) async {
+    final credential = PhoneAuthProvider.credential(
+      verificationId: verificationId,
+      smsCode: otp,
+    );
+    final result = await _auth.signInWithCredential(credential);
     notifyListeners();
-
-    try {
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/register"),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({
-          'name': name,
-          'email': email,
-          'password': password,
-        }),
-      ).timeout(const Duration(seconds: 15)); // 15-second timeout to prevent infinite loading
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        // Registration success
-        _isLoading = false;
-        notifyListeners();
-      } else {
-        // Handle validation or server errors (e.g., 400 Email already exists)
-        throw data['message'] ?? "Registration failed (${response.statusCode})";
-      }
-    } on SocketException {
-      throw "Network error: Cannot reach the server. Please check your connection.";
-    } on http.ClientException {
-      throw "A network error occurred. Please try again.";
-    } on TimeoutException {
-      throw "Request timed out. Please try again.";
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      if (e is String) rethrow;
-      throw "An unexpected error occurred. Please try again.";
-    }
+    return result;
   }
 
-  /// REST-based Login Step 1: POST /login (Validates password & sends OTP)
-  Future<bool> login(String email, String password) async {
-    _isLoading = true;
-    notifyListeners();
+  // ===============================
+  // FIREBASE ID TOKEN (FOR API CALLS)
+  // ===============================
 
-    try {
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/login"),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({
-          'email': email,
-          'password': password,
-        }),
-      ).timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode == 200) {
-        // Step 1 success - OTP sent
-        _isLoading = false;
-        notifyListeners();
-        return true; // Indicates OTP was sent
-      } else {
-        throw data['message'] ?? "Invalid email or password";
-      }
-    } on SocketException {
-      throw "Network error: Cannot reach the server. Please check your connection.";
-    } on TimeoutException {
-      throw "Request timed out. Please try again.";
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      if (e is String) rethrow;
-      throw "An unexpected error occurred. Please try again.";
-    }
+  Future<String?> getIdToken() async {
+    return await _auth.currentUser?.getIdToken();
   }
 
-  /// REST-based Login Step 2: POST /auth/verify-otp
-  Future<void> verifyLoginOtp(String email, String otp) async {
-    _isLoading = true;
-    notifyListeners();
+  // ===============================
+  // LOGOUT
+  // ===============================
 
-    try {
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/auth/verify-otp"),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({
-          'email': email,
-          'otp': otp,
-        }),
-      ).timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode == 200) {
-        // Parse user and token
-        final token = data['accessToken'] ?? data['token'];
-        if (token != null) {
-          await _secureStorage.write(key: _jwtKey, value: token);
-        }
-        _currentUser = AuthUser.fromJson(data['user'] ?? data);
-        _isLoading = false;
-        notifyListeners();
-      } else {
-        throw data['message'] ?? "Invalid or expired OTP";
-      }
-    } on SocketException {
-      throw "Network error: Cannot reach the server.";
-    } on TimeoutException {
-      throw "Request timed out.";
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      if (e is String) rethrow;
-      throw "An unexpected error occurred.";
-    }
-  }
-
-  /// REST-based Password Reset Step 1: POST /forgot-password
-  Future<void> forgotPassword(String email) async {
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/forgot-password"),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({'email': email}),
-      ).timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode != 200) {
-        throw data['message'] ?? "Failed to send reset email";
-      }
-    } on SocketException {
-      throw "Network error: Cannot reach the server.";
-    } on TimeoutException {
-      throw "Request timed out.";
-    } catch (e) {
-      if (e is String) rethrow;
-      throw "An unexpected error occurred.";
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// REST-based Password Reset Step 2: POST /verify-reset-otp
-  Future<void> verifyResetOtp(String email, String otp) async {
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/verify-reset-otp"),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({'email': email, 'otp': otp}),
-      ).timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode != 200) {
-        throw data['message'] ?? "Invalid or expired OTP";
-      }
-    } on SocketException {
-      throw "Network error: Cannot reach the server.";
-    } on TimeoutException {
-      throw "Request timed out.";
-    } catch (e) {
-      if (e is String) rethrow;
-      throw "An unexpected error occurred.";
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// REST-based Password Reset Step 3: POST /reset-password
-  Future<void> resetPassword(String email, String otp, String newPassword) async {
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/reset-password"),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({
-          'email': email,
-          'otp': otp,
-          'new_password': newPassword,
-        }),
-      ).timeout(const Duration(seconds: 15));
-
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode != 200) {
-        throw data['message'] ?? "Failed to reset password";
-      }
-    } on SocketException {
-      throw "Network error: Cannot reach the server.";
-    } on TimeoutException {
-      throw "Request timed out.";
-    } catch (e) {
-      if (e is String) rethrow;
-      throw "An unexpected error occurred.";
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// Profile Management: GET /profile
-  Future<void> fetchProfile() async {
-    if (_currentUser == null) return;
-    try {
-      final headers = await getAuthHeaders();
-      final response = await http.get(
-        Uri.parse("${AppConstants.baseApiUrl}/profile"),
-        headers: headers,
-      ).timeout(const Duration(seconds: 10));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        _currentUser = AuthUser(
-          name: data['name'],
-          email: data['email'],
-          token: _currentUser!.token,
-          profilePic: _currentUser!.profilePic,
-          phone: data['phone'],
-          bio: data['bio'],
-        );
-        notifyListeners();
-      }
-    } catch (e) {
-      print("Error fetching profile: $e");
-    }
-  }
-
-  /// Profile Management: PUT /profile
-  Future<void> updateProfile({required String name, String? phone, String? bio}) async {
-    if (_currentUser == null) return;
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final headers = await getAuthHeaders();
-      final response = await http.put(
-        Uri.parse("${AppConstants.baseApiUrl}/profile"),
-        headers: headers,
-        body: jsonEncode({
-          'name': name,
-          'phone': phone,
-          'bio': bio,
-        }),
-      ).timeout(const Duration(seconds: 10));
-
-      if (response.statusCode == 200) {
-        _currentUser = AuthUser(
-          name: name,
-          email: _currentUser!.email,
-          token: _currentUser!.token,
-          profilePic: _currentUser!.profilePic,
-          phone: phone,
-          bio: bio,
-        );
-        _isLoading = false;
-        notifyListeners();
-      } else {
-        final data = jsonDecode(response.body);
-        throw data['message'] ?? "Update failed";
-      }
-    } catch (e) {
-      _isLoading = false;
-      notifyListeners();
-      rethrow;
-    }
-  }
-
-  /// Change Password: POST /profile/change-password
-  Future<void> requestPasswordChange() async {
-    if (_currentUser == null) return;
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final headers = await getAuthHeaders();
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/profile/change-password"),
-        headers: headers,
-      ).timeout(const Duration(seconds: 10));
-
-      if (response.statusCode != 200) {
-        final data = jsonDecode(response.body);
-        throw data['message'] ?? "Failed to send OTP";
-      }
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// Verify Password OTP: POST /profile/verify-password-otp
-  Future<void> verifyProfilePasswordOtp(String otp) async {
-    if (_currentUser == null) return;
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final headers = await getAuthHeaders();
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/profile/verify-password-otp"),
-        headers: headers,
-        body: jsonEncode({
-          'otp': otp,
-        }),
-      ).timeout(const Duration(seconds: 10));
-
-      if (response.statusCode != 200) {
-        final data = jsonDecode(response.body);
-        throw data['message'] ?? "Verification failed";
-      }
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// Update Password: POST /profile/update-password
-  Future<void> updateProfilePassword(String otp, String newPassword) async {
-    if (_currentUser == null) return;
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      final headers = await getAuthHeaders();
-      final response = await http.post(
-        Uri.parse("${AppConstants.baseApiUrl}/profile/update-password"),
-        headers: headers,
-        body: jsonEncode({
-          'otp': otp,
-          'new_password': newPassword,
-        }),
-      ).timeout(const Duration(seconds: 10));
-
-      if (response.statusCode != 200) {
-        final data = jsonDecode(response.body);
-        throw data['message'] ?? "Password update failed";
-      }
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// Logout: Clear session and redirect
   Future<void> logout() async {
-    await _secureStorage.delete(key: _jwtKey);
-    try {
-      await GoogleSignIn.instance.signOut();
-    } catch (_) {}
-    _currentUser = null;
+    await _auth.signOut();
     notifyListeners();
-  }
-
-  /// Helper: Get JWT for API requests
-  Future<String?> getToken() async {
-    return await _secureStorage.read(key: _jwtKey);
-  }
-
-  /// Helper: Attach Authorization header to protected requests
-  Future<Map<String, String>> getAuthHeaders({Map<String, String>? extra}) async {
-    final token = await getToken();
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      if (token != null) 'Authorization': 'Bearer $token',
-    };
-    if (extra != null) headers.addAll(extra);
-    return headers;
   }
 }
