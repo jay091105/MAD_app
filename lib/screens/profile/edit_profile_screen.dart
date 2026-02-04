@@ -42,8 +42,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       await context.read<AuthService>().updateProfile(
         name: _nameController.text.trim(),
-        phone: _phoneController.text.trim(),
-        bio: _bioController.text.trim(),
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

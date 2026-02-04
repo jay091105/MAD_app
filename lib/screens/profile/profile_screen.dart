@@ -15,11 +15,29 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  Map<String, dynamic>? _profileData;
+  bool _loading = true;
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<AuthService>().fetchProfile();
+    _fetchProfile();
+  }
+
+  Future<void> _fetchProfile() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      setState(() {
+        _profileData = null;
+        _loading = false;
+      });
+      return;
+    }
+    FirebaseFirestore.instance.collection('users').doc(user.uid).get().then((doc) {
+      final data = doc.data();
+      setState(() {
+        _profileData = data ?? {};
+        _loading = false;
+      });
     });
   }
 
@@ -28,12 +46,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text("Profile"),
-        ),
+        appBar: AppBar(title: const Text("Profile")),
         body: const Center(child: Text("User not authenticated")),
       );
     }
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text("Profile")),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    // Fallback to FirebaseAuth fields if Firestore fields missing
+    final data = _profileData ?? {};
+    final displayName = (data['name'] as String?)?.trim().isNotEmpty == true
+        ? (data['name'] as String?)?.trim()
+        : (user.displayName ?? "N/A");
+    final displayEmail = (data['email'] as String?)?.trim().isNotEmpty == true
+        ? (data['email'] as String?)?.trim()
+        : (user.email ?? "N/A");
+    final phone = (data['phone'] as String?)?.trim();
+    final bio = (data['bio'] as String?)?.trim();
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -47,37 +79,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
         elevation: 0,
         actions: [
           IconButton(
+            onPressed: () async {
+              await Navigator.pushNamed(context, Routes.editProfile);
+              _fetchProfile();
+            },
+            icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryBlue),
+            tooltip: "Edit Profile",
+          ),
+          IconButton(
             onPressed: () => Navigator.pushNamed(context, Routes.settings),
             icon: const Icon(Icons.settings_outlined, color: AppTheme.primaryBlue),
           ),
           const SizedBox(width: 8),
         ],
       ),
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
-        builder: (context, snapshot) {
-          final data = snapshot.data?.data();
-          return SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              children: [
-                _buildProfileHeader(data),
-                const SizedBox(height: 36),
-                _buildInfoSection(context, data),
-                const SizedBox(height: 32),
-                _buildLogoutButton(context),
-                const SizedBox(height: 20),
-              ],
-            ),
-          );
-        },
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        child: Column(
+          children: [
+            _buildProfileHeader(displayName, displayEmail),
+            const SizedBox(height: 36),
+            _buildInfoSection(context, phone, bio),
+            const SizedBox(height: 32),
+            _buildLogoutButton(context),
+            const SizedBox(height: 20),
+          ],
+        ),
       ),
       bottomNavigationBar: const BottomNavBar(),
     );
   }
 
-  Widget _buildProfileHeader(Map<String, dynamic>? user) {
-    final name = user?['name'] ?? user?['displayName'] ?? "N/A";
+  Widget _buildProfileHeader(String? displayName, String? displayEmail) {
     return Center(
       child: Column(
         children: [
@@ -91,7 +124,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               radius: 50,
               backgroundColor: AppTheme.primaryBlue.withOpacity(0.08),
               child: Text(
-                name.substring(0, 1).toUpperCase(),
+                (displayName != null && displayName != "N/A" && displayName.isNotEmpty)
+                    ? displayName.substring(0, 1).toUpperCase()
+                    : "?",
                 style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
@@ -102,27 +137,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            name,
+            displayName ?? "N/A",
             style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.primaryBlue),
           ),
           const SizedBox(height: 4),
           Text(
-            user?['email'] ?? "N/A",
+            displayEmail ?? "N/A",
             style: TextStyle(color: Colors.grey[700]),
           ),
+          if (displayName == null || displayName == "N/A" || displayEmail == null || displayEmail == "N/A")
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text("Profile data missing. Please update your profile.", style: TextStyle(color: Colors.red)),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoSection(BuildContext context, Map<String, dynamic>? user) {
+  Widget _buildInfoSection(BuildContext context, String? phone, String? bio) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildSectionHeader("Personal Information"),
         const SizedBox(height: 12),
-        _buildInfoTile(context, Icons.phone_iphone_rounded, "Phone", user?['phone'] ?? "Not provided"),
-        _buildInfoTile(context, Icons.info_outline_rounded, "Bio", user?['bio'] ?? "No bio added yet"),
+        _buildInfoTile(context, Icons.phone_iphone_rounded, "Phone", (phone != null && phone.isNotEmpty) ? phone : "Not provided"),
+        _buildInfoTile(context, Icons.info_outline_rounded, "Bio", (bio != null && bio.isNotEmpty) ? bio : "No bio added yet"),
       ],
     );
   }

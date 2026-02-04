@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
-import '../screens/auth/otp_verification_screen.dart';
 import '../screens/auth/reset_password_screen.dart';
 import '../screens/home/dashboard_screen.dart';
 import '../screens/home/search_screen.dart';
@@ -19,7 +18,6 @@ class Routes {
   static const login = '/login';
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
-  static const otp = '/otp';
   static const dashboard = '/dashboard';
   static const search = '/search';
   static const upload = '/upload';
@@ -33,20 +31,6 @@ class Routes {
     login: (context) => const LoginScreen(),
     register: (context) => const RegisterScreen(),
     forgotPassword: (context) => const ForgotPasswordScreen(),
-    otp: (context) {
-      final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
-      return OtpVerificationScreen(
-        email: args['email'],
-        type: args['type'],
-      );
-    },
-    resetPassword: (context) {
-      final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
-      return ResetPasswordScreen(
-        email: args['email'],
-        otp: args['otp'],
-      );
-    },
     dashboard: (context) => const DashboardScreen(),
     search: (context) => const SearchScreen(),
     upload: (context) => const UploadImageScreen(),

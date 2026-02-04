@@ -80,83 +80,141 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
 
   Widget _buildScanCard(BuildContext context, ScanModel scan) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ocr = OcrResult.fromRawText(scan.text);
-    return Card(
-      elevation: 3,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      color: isDark ? AppTheme.darkSurface : Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (ocr.name != null && ocr.name!.trim().isNotEmpty)
-                        Text(
-                          ocr.name!,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 20,
-                            color: AppTheme.primaryBlueDark,
-                          ),
-                        ),
-                      if (ocr.company != null && ocr.company!.trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2, bottom: 8),
-                          child: Text(
-                            ocr.company!,
+    Map<String, dynamic>? docData;
+    try {
+      if (scan is dynamic && scan.id != null) {
+        docData = (scan as dynamic).docData as Map<String, dynamic>?;
+      }
+    } catch (_) {}
+    docData ??= {};
+    String? name = (docData['name'] as String?)?.trim();
+    String? company = (docData['company'] as String?)?.trim();
+    List<String> phones = (docData['phones'] is List)
+        ? List<String>.from(docData['phones'] as List)
+        : <String>[];
+    String? email = (docData['email'] as String?)?.trim();
+    final needsOcr = (name == null || name.isEmpty) || (company == null || company.isEmpty) || phones.isEmpty || (email == null || email.isEmpty);
+    OcrResult? ocr;
+    if (needsOcr) {
+      try {
+        ocr = OcrResult.fromRawText(scan.text);
+      } catch (_) {
+        ocr = null;
+      }
+      if ((name == null || name.isEmpty) && ocr?.name != null) name = ocr!.name;
+      if ((company == null || company.isEmpty) && ocr?.company != null) company = ocr!.company;
+      if (phones.isEmpty && ocr?.phones != null) phones = ocr!.phones;
+      if ((email == null || email.isEmpty) && ocr?.email != null) email = ocr!.email;
+    }
+    return AnimatedCard(
+      child: Card(
+        elevation: 3,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: AppTheme.primaryBlue, width: 1.2),
+        ),
+        color: isDark ? AppTheme.primaryBlue.withOpacity(0.04) : Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (name != null && name.trim().isNotEmpty)
+                          Text(
+                            name,
                             style: TextStyle(
-                              fontSize: 15,
-                              color: AppTheme.textSecondary,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                              color: AppTheme.primaryBlueDark,
                             ),
                           ),
-                        ),
+                        if (company != null && company.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2, bottom: 8),
+                            child: Text(
+                              company,
+                              style: TextStyle(
+                                fontSize: 15,
+                                color: AppTheme.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryBlue),
+                        tooltip: 'Edit',
+                        onPressed: () => _showEditDialog(context, scan, ocr ?? OcrResult(rawText: scan.text)),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_rounded, color: AppTheme.errorRed),
+                        tooltip: 'Delete',
+                        onPressed: () => _showDeleteDialog(context, scan),
+                      ),
                     ],
                   ),
-                ),
-                Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryBlue),
-                      tooltip: 'Edit',
-                      onPressed: () => _showEditDialog(context, scan, ocr),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_rounded, color: AppTheme.errorRed),
-                      tooltip: 'Delete',
-                      onPressed: () => _showDeleteDialog(context, scan),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            Align(
-              alignment: Alignment.topRight,
-              child: Text(
-                _formatDate(scan.createdAt),
-                style: TextStyle(
-                  color: AppTheme.textSecondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w400,
+                ],
+              ),
+              Align(
+                alignment: Alignment.topRight,
+                child: Text(
+                  _formatDate(scan.createdAt),
+                  style: TextStyle(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ),
-            ),
-            if (ocr.phones.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 4),
-                child: Wrap(
-                  spacing: 8,
-                  children: ocr.phones.map((phone) => GestureDetector(
+              if (phones.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10, bottom: 4),
+                  child: Wrap(
+                    spacing: 8,
+                    children: phones.map((phone) => GestureDetector(
+                      onTap: () async {
+                        final uri = Uri(scheme: 'tel', path: phone);
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primaryBlue.withOpacity(0.10),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: AppTheme.primaryBlue, width: 1),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.phone_rounded, color: AppTheme.primaryBlue, size: 18),
+                            const SizedBox(width: 6),
+                            Text(phone, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryBlue)),
+                          ],
+                        ),
+                      ),
+                    )).toList(),
+                  ),
+                ),
+              if (email != null && email.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2, bottom: 4),
+                  child: GestureDetector(
                     onTap: () async {
-                      final uri = Uri(scheme: 'tel', path: phone);
+                      final uri = Uri(scheme: 'mailto', path: email);
                       if (await canLaunchUrl(uri)) {
                         await launchUrl(uri);
                       }
@@ -164,79 +222,59 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryEmerald.withOpacity(0.12),
+                        color: AppTheme.primaryBlue.withOpacity(0.10),
                         borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.primaryBlue, width: 1),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.phone_rounded, color: AppTheme.primaryEmerald, size: 18),
+                          Icon(Icons.email_rounded, color: AppTheme.primaryBlue, size: 18),
                           const SizedBox(width: 6),
-                          Text(phone, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryEmeraldDark)),
+                          Text(email, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryBlue)),
                         ],
                       ),
                     ),
-                  )).toList(),
+                  ),
                 ),
-              ),
-            if (ocr.email != null && ocr.email!.trim().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 4),
-                child: GestureDetector(
-                  onTap: () async {
-                    final uri = Uri(scheme: 'mailto', path: ocr.email);
-                    if (await canLaunchUrl(uri)) {
-                      await launchUrl(uri);
-                    }
+              if ((name == null || name.trim().isEmpty) && scan.title.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 2),
+                  child: Text(
+                    scan.title,
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.bottomRight,
+                child: TextButton.icon(
+                  onPressed: () {
+                    debugPrint('Navigating to Scan Analysis with arguments:');
+                    debugPrint('company: $company');
+                    debugPrint('names: ${[name ?? "Unknown"]}');
+                    debugPrint('phones: $phones');
+                    debugPrint('email: ${email ?? "N/A"}');
+                    debugPrint('rawText: ${scan.text}');
+                    Navigator.pushNamed(context, Routes.card, arguments: {
+                      'company': company,
+                      'names': [name ?? "Unknown"],
+                      'phones': phones,
+                      'email': email ?? "N/A",
+                      'rawText': scan.text,
+                    });
                   },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryBlue.withOpacity(0.10),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.email_rounded, color: AppTheme.primaryBlue, size: 18),
-                        const SizedBox(width: 6),
-                        Text(ocr.email!, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryBlueDark)),
-                      ],
-                    ),
+                  icon: const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.primaryBlue),
+                  label: const Text("Details", style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.w600)),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppTheme.primaryBlue,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    minimumSize: Size(0, 0),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
               ),
-            if ((ocr.name == null || ocr.name!.trim().isEmpty) && scan.title.trim().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 2),
-                child: Text(
-                  scan.title,
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.textPrimary),
-                ),
-              ),
-            Align(
-              alignment: Alignment.bottomRight,
-              child: TextButton.icon(
-                onPressed: () {
-                  Navigator.pushNamed(context, Routes.card, arguments: {
-                    'company': ocr.company,
-                    'names': [ocr.name ?? "Unknown"],
-                    'phones': ocr.phones,
-                    'email': ocr.email ?? "N/A",
-                    'rawText': ocr.rawText,
-                  });
-                },
-                icon: const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.primaryBlue),
-                label: const Text("Details", style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.w600)),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.primaryBlue,
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  minimumSize: Size(0, 0),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -382,6 +420,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                         'email': emailController.text.trim(),
                       };
                       await FirestoreService().updateScan(scan.id, updatedData);
+                      setState(() {}); // Refresh UI after edit
                       Navigator.pop(context);
                     },
                   ),
@@ -418,6 +457,36 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+// AnimatedCard widget for card animation
+class AnimatedCard extends StatefulWidget {
+  final Widget child;
+  const AnimatedCard({required this.child});
+  @override
+  State<AnimatedCard> createState() => _AnimatedCardState();
+}
+
+class _AnimatedCardState extends State<AnimatedCard> {
+  double _scale = 1.0;
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => setState(() => _scale = 1.025),
+      onExit: (_) => setState(() => _scale = 1.0),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _scale = 0.97),
+        onTapUp: (_) => setState(() => _scale = 1.025),
+        onTapCancel: () => setState(() => _scale = 1.0),
+        child: AnimatedScale(
+          scale: _scale,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          child: widget.child,
+        ),
       ),
     );
   }

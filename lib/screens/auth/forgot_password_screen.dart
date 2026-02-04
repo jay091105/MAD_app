@@ -29,16 +29,16 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     try {
       await authService.forgotPassword(_emailController.text.trim());
-      
       if (mounted) {
-        Navigator.pushNamed(
-          context,
-          '/otp',
-          arguments: {
-            'email': _emailController.text.trim(),
-            'type': 'reset',
-          },
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Password reset email sent! Please check your inbox.'),
+            backgroundColor: AppTheme.accentGreen,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
         );
+        Navigator.pushReplacementNamed(context, '/login');
       }
     } catch (e) {
       if (mounted) {

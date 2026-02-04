@@ -66,19 +66,26 @@ class SettingsScreen extends StatelessWidget {
             ),
             title: Text('Change Password', style: TextStyle(fontWeight: FontWeight.bold)),
             trailing: Icon(Icons.chevron_right, color: AppTheme.primaryBlue),
-            onTap: () {
-              authService.requestPasswordChange().then((_) {
+            onTap: () async {
+              try {
+                final email = authService.currentUser?.email;
+                if (email == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('No email found for current user.')),
+                  );
+                  return;
+                }
+                await authService.forgotPassword(email);
                 if (!context.mounted) return;
-                Navigator.pushNamed(context, Routes.otp, arguments: {
-                  'email': authService.currentUser?.email,
-                  'type': 'change_password',
-                });
-              }).catchError((e) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Password reset email sent! Please check your inbox.')),
+                );
+              } catch (e) {
                 if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(e.toString())),
                 );
-              });
+              }
             },
           ),
           const Divider(),

@@ -14,31 +14,66 @@ class CardDetailScreen extends StatefulWidget {
 }
 
 class _CardDetailScreenState extends State<CardDetailScreen> {
-  bool _isSaving = false;
-  bool _isExisting = false;
-  String? _docId;
-
-  @override
-  void initState() {
-    super.initState();
-    // Optionally, check if scan exists in Firestore and set _isExisting/_docId
-  }
-
   @override
   Widget build(BuildContext context) {
-    final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
+    final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>?;
+    debugPrint('CardDetailScreen received arguments: ' + args.toString());
+    final user = FirebaseAuth.instance.currentUser;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (args == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text("Saved Details")),
+        body: Center(child: Text("No scan data provided.")),
+      );
+    }
+    final String? scanId = args['scanId'] as String?;
+    if (scanId != null && scanId.isNotEmpty) {
+      return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance.collection('users').doc(user?.uid).collection('scans').doc(scanId).snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return Scaffold(
+              appBar: AppBar(title: Text("Saved Details")),
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          final data = snapshot.data?.data();
+          if (data == null) {
+            return Scaffold(
+              appBar: AppBar(title: Text("Saved Details")),
+              body: Center(child: Text("No scan details found in Firestore.")),
+            );
+          }
+          final String rawText = data['rawText'] ?? data['text'] ?? "";
+          final String? company = data['company'] ?? data['title'];
+          final List<String> names = data['names'] != null ? List<String>.from(data['names']) : <String>[];
+          final List<String> phones = data['phones'] != null ? List<String>.from(data['phones']) : <String>[];
+          final String email = data['email'] ?? "N/A";
+          final String? address = data['address'];
+          return _buildDetailScaffold(context, rawText, company, names, phones, email, address, isDark);
+        },
+      );
+    }
+    // Fallback to OCR arguments
     final String rawText = args['rawText'] ?? "";
     final String? company = args['company'];
     final List<String> names = List<String>.from(args['names'] ?? []);
     final List<String> phones = List<String>.from(args['phones'] ?? []);
     final String email = args['email'] ?? "N/A";
     final String? address = args['address'];
-    final user = FirebaseAuth.instance.currentUser;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (rawText.isEmpty && (company == null || company.isEmpty) && names.isEmpty && phones.isEmpty && (email == "N/A" || email.isEmpty)) {
+      return Scaffold(
+        appBar: AppBar(title: Text("Saved Details")),
+        body: Center(child: Text("No scan details available.")),
+      );
+    }
+    return _buildDetailScaffold(context, rawText, company, names, phones, email, address, isDark);
+  }
 
+  Widget _buildDetailScaffold(BuildContext context, String rawText, String? company, List<String> names, List<String> phones, String email, String? address, bool isDark) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Scan Analysis"),
+        title: const Text("Saved Details"),
         actions: [
           IconButton(
             icon: const Icon(Icons.account_circle_rounded, size: 22),
@@ -49,22 +84,19 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             icon: const Icon(Icons.copy_all_rounded, size: 20),
             tooltip: "Copy all as text",
             onPressed: () {
-              final String fullContent = """
-${company != null ? "Company: $company" : ""}
-Names: ${names.join(", ")}
-Email: $email
-Phones: ${phones.join(", ")}
-
-Raw Text:
-$rawText
-""";
+              final String fullContent =
+                  (company != null && company.isNotEmpty ? "Company: $company\n" : "") +
+                  "Names: ${names.join(", ")}\n" +
+                  "Email: $email\n" +
+                  "Phones: ${phones.join(", ")}\n\n" +
+                  "Raw Text:\n$rawText";
               Clipboard.setData(ClipboardData(text: fullContent));
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text("All information copied to clipboard")),
               );
             },
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
         ],
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
@@ -85,13 +117,12 @@ $rawText
                 letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               "Review the data captured from the document.",
               style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 15),
             ),
-            const SizedBox(height: 40),
-
+            SizedBox(height: 40),
             if (names.isNotEmpty && names.first != "Unknown")
               _buildActionCard(context, Icons.person_rounded, "Name", names.first, null),
             if (phones.isNotEmpty)
@@ -108,11 +139,9 @@ $rawText
               _buildActionCard(context, Icons.business_rounded, "Company", company, null),
             if (address != null && address.isNotEmpty)
               _buildActionCard(context, Icons.location_on_rounded, "Address", address, null),
-
-            const SizedBox(height: 24),
+            SizedBox(height: 24),
             Divider(color: Theme.of(context).colorScheme.outline.withOpacity(0.3)),
-            const SizedBox(height: 32),
-
+            SizedBox(height: 32),
             Text(
               "RAW EXTRACTED TEXT",
               style: TextStyle(
@@ -122,10 +151,10 @@ $rawText
                 letterSpacing: 1.2,
               ),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(24),
+              padding: EdgeInsets.all(24),
               decoration: BoxDecoration(
                 color: isDark ? AppTheme.darkSurface : Colors.white,
                 borderRadius: BorderRadius.circular(20),
@@ -133,88 +162,9 @@ $rawText
               ),
               child: SelectableText(
                 rawText,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.6,
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontFamily: 'monospace',
-                ),
+                style: TextStyle(fontSize: 15, color: Theme.of(context).colorScheme.onSurface),
               ),
             ),
-            const SizedBox(height: 40),
-            
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _isExisting
-                  ? ElevatedButton.icon(
-                      onPressed: _isSaving ? null : () async {
-                        setState(() => _isSaving = true);
-                        // Update logic here
-                        setState(() => _isSaving = false);
-                      },
-                      icon: const Icon(Icons.save_rounded),
-                      label: const Text("Update"),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryBlue,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                    )
-                  : ElevatedButton.icon(
-                      onPressed: _isSaving ? null : () async {
-                        setState(() => _isSaving = true);
-                        // Save logic here
-                        setState(() => _isSaving = false);
-                      },
-                      icon: const Icon(Icons.save_rounded),
-                      label: const Text("Save"),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryEmerald,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                    ),
-                if (_isExisting)
-                  IconButton(
-                    icon: const Icon(Icons.delete_rounded, color: AppTheme.errorRed),
-                    tooltip: "Delete",
-                    onPressed: _isSaving ? null : () async {
-                      final confirm = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Delete Contact'),
-                          content: const Text('Are you sure you want to delete this contact? This action cannot be undone.'),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context, false),
-                              child: const Text('Cancel'),
-                            ),
-                            ElevatedButton.icon(
-                              icon: const Icon(Icons.delete_rounded),
-                              label: const Text('Delete'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.errorRed,
-                                foregroundColor: Colors.white,
-                              ),
-                              onPressed: () => Navigator.pop(context, true),
-                            ),
-                          ],
-                        ),
-                      );
-                      if (confirm == true) {
-                        setState(() => _isSaving = true);
-                        // Delete logic here
-                        setState(() => _isSaving = false);
-                        Navigator.pop(context);
-                      }
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -241,7 +191,7 @@ $rawText
       child: Row(
         children: [
           Icon(icon, color: AppTheme.primaryBlue, size: 22),
-          const SizedBox(width: 18),
+          SizedBox(width: 18),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,7 +205,7 @@ $rawText
                     letterSpacing: 1.0,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Text(
                   value,
                   style: TextStyle(

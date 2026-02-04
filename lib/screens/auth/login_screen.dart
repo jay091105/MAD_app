@@ -43,19 +43,14 @@ class _LoginScreenState extends State<LoginScreen> {
     final authService = context.read<AuthService>();
 
     try {
-      final otpSent = await authService.login(
+      final success = await authService.loginWithEmail(
         _emailController.text.trim(),
         _passwordController.text,
       );
-      if (mounted && otpSent) {
-        Navigator.pushNamed(
-          context,
-          Routes.otp,
-          arguments: {
-            'email': _emailController.text.trim(),
-            'type': 'login',
-          },
-        );
+      if (mounted && success) {
+        Navigator.pushReplacementNamed(context, Routes.dashboard);
+      } else {
+        _showError('Invalid email or password');
       }
     } catch (e) {
       if (mounted) {

@@ -34,19 +34,29 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await _authService.register(
+      final success = await _authService.signUpWithEmail(
         _nameController.text.trim(),
         _emailController.text.trim(),
         _passwordController.text,
       );
-      if (mounted) {
-        Navigator.pushReplacementNamed(
-          context,
-          '/otp',
-          arguments: {
-            'email': _emailController.text.trim(),
-            'type': 'login',
-          },
+      if (mounted && success) {
+        Navigator.pushReplacementNamed(context, '/login');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Registration successful! Please log in.'),
+            backgroundColor: AppTheme.accentGreen,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Registration failed.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
         );
       }
     } catch (e) {
