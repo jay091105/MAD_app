@@ -61,14 +61,12 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // ...existing code...
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 40.0),
+          padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40.0),
           child: Form(
             key: _formKey,
             child: Column(
@@ -77,15 +75,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 48),
                 Row(
                   children: [
-                    Icon(Icons.document_scanner_rounded, color: AppTheme.primaryBlue, size: 32),
+                    Icon(Icons.document_scanner_rounded, color: AppTheme.primaryEmerald, size: 32),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        "Sign In",
+                        "Welcome to VisiScan",
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryBlue,
+                          color: AppTheme.primaryEmerald,
                           letterSpacing: -1.0,
                         ),
                       ),
@@ -94,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  "Access your secure document archive.",
+                  "Sign in to continue your intelligent document archive.",
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 16, fontWeight: FontWeight.w500),
                 ),
                 const SizedBox(height: 32),
@@ -130,21 +128,21 @@ class _LoginScreenState extends State<LoginScreen> {
                           alignment: Alignment.centerRight,
                           child: TextButton(
                             onPressed: () => Navigator.pushNamed(context, Routes.forgotPassword),
-                            child: Text("Forgot password?"),
+                            child: Text("Forgot password?", style: TextStyle(color: AppTheme.primaryEmerald)),
                           ),
                         ),
                         const SizedBox(height: 24),
                         ElevatedButton(
                           onPressed: _isLoading ? null : _handleLogin,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryBlue,
+                            backgroundColor: AppTheme.primaryEmerald,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(double.infinity, 56),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           ),
                           child: _isLoading
                               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : Text("Sign In", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                              : Text("Sign in", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                         ),
                       ],
                     ),
@@ -155,12 +153,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      "New to Complete? ",
+                      "Don't have an account? ",
                       style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
                     ),
                     TextButton(
                       onPressed: () => Navigator.pushNamed(context, Routes.register),
-                      child: Text("Create Account", style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: Text("Register", style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryEmerald)),
                     ),
                   ],
                 ),

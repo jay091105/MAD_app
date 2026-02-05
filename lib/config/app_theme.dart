@@ -16,10 +16,10 @@ class AppTheme {
   static const Color darkSurface = Color(0xFF1A1D23);
   static const Color darkCard = Color(0xFF22262E);
 
-  // Accents (Soft Blue Gradient)
-  static const Color primaryBlue = Color(0xFF4F8CFF); // Soft Blue
-  static const Color primaryBlueLight = Color(0xFFB3D1FF); // Light Blue
-  static const Color primaryBlueDark = Color(0xFF2563EB); // Deeper Blue
+  // Accents (Emerald Green Gradient)
+  static const Color primaryGreen = primaryEmerald;
+  static const Color primaryGreenLight = Color(0xFF6EE7B7); // Emerald 300
+  static const Color primaryGreenDark = primaryEmeraldDark;
   
   // Status Colors
   static const Color errorRed = Color(0xFFEF4444);
@@ -37,8 +37,8 @@ class AppTheme {
   static const Color darkBorder = Color(0xFF2D323C);
 
   // Backward compatibility aliases
-  static const Color accentBlue = primaryBlue;
-  static const Color lightBlue = Color(0xFFF0F7FF);
+  static const Color accentGreenAlias = accentGreen;
+  static const Color lightGreen = Color(0xFFF0FFF7);
 
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
@@ -46,8 +46,8 @@ class AppTheme {
     scaffoldBackgroundColor: scaffoldBackground,
     fontFamily: 'Inter',
     colorScheme: const ColorScheme.light(
-      primary: primaryBlue,
-      secondary: primaryBlueDark,
+      primary: primaryEmerald,
+      secondary: accentGreen,
       surface: surfaceColor,
       onPrimary: Colors.white,
       onSurface: textPrimary,
@@ -96,7 +96,7 @@ class AppTheme {
 
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primaryBlue,
+        backgroundColor: primaryEmerald,
         foregroundColor: Colors.white,
         minimumSize: const Size(double.infinity, 56),
         elevation: 0,
@@ -112,8 +112,8 @@ class AppTheme {
     scaffoldBackgroundColor: darkBackground,
     fontFamily: 'Inter',
     colorScheme: const ColorScheme.dark(
-      primary: primaryBlue,
-      secondary: primaryBlueDark,
+      primary: primaryEmeraldDark,
+      secondary: accentGreen,
       surface: darkSurface,
       onPrimary: Colors.white,
       onSurface: darkTextPrimary,
@@ -162,7 +162,7 @@ class AppTheme {
 
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: primaryBlue,
+        backgroundColor: primaryEmeraldDark,
         foregroundColor: Colors.white,
         minimumSize: const Size(double.infinity, 56),
         elevation: 0,

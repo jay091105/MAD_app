@@ -129,7 +129,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       child: Text(
         label,
         style: const TextStyle(
-          color: AppTheme.primaryBlue,
+          color: AppTheme.primaryEmerald,
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 1.2,

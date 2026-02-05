@@ -23,6 +23,17 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final scanService = context.read<ScanService>();
+      if (scanService.scans.isEmpty) {
+        scanService.fetchScans();
+      }
+    });
+  }
+
   List<ScanModel> _getFilteredScans(List<ScanModel> allScans) {
     if (_searchQuery.isEmpty) return [];
     

@@ -28,7 +28,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Icon(Icons.inventory_2_rounded, color: AppTheme.primaryBlue, size: 28),
+            Icon(Icons.inventory_2_rounded, color: AppTheme.primaryEmerald, size: 28),
             const SizedBox(width: 10),
             const Text("Archive", style: TextStyle(fontWeight: FontWeight.bold)),
           ],
@@ -48,7 +48,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
-                    child: CircularProgressIndicator(color: AppTheme.primaryBlue),
+                    child: CircularProgressIndicator(color: AppTheme.primaryEmerald),
                   );
                 }
                 if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
@@ -92,9 +92,15 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
     List<String> phones = (docData['phones'] is List)
         ? List<String>.from(docData['phones'] as List)
         : <String>[];
-    String? email = (docData['email'] as String?)?.trim();
-    final needsOcr = (name == null || name.isEmpty) || (company == null || company.isEmpty) || phones.isEmpty || (email == null || email.isEmpty);
     OcrResult? ocr;
+    // Extract emails as a list if available
+    List<String> emails = [];
+    if (docData['emails'] is List) {
+      emails = List<String>.from(docData['emails'] as List);
+    } else if (docData['email'] is String && (docData['email'] as String).isNotEmpty) {
+      emails = [(docData['email'] as String).trim()];
+    }
+    final needsOcr = (name == null || name.isEmpty) || (company == null || company.isEmpty) || phones.isEmpty || (emails.isEmpty);
     if (needsOcr) {
       try {
         ocr = OcrResult.fromRawText(scan.text);
@@ -104,7 +110,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
       if ((name == null || name.isEmpty) && ocr?.name != null) name = ocr!.name;
       if ((company == null || company.isEmpty) && ocr?.company != null) company = ocr!.company;
       if (phones.isEmpty && ocr?.phones != null) phones = ocr!.phones;
-      if ((email == null || email.isEmpty) && ocr?.email != null) email = ocr!.email;
+      if (emails.isEmpty && ocr?.email != null && ocr!.email!.isNotEmpty) emails = [ocr!.email!];
     }
     return AnimatedCard(
       child: Card(
@@ -112,9 +118,9 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: AppTheme.primaryBlue, width: 1.2),
+          side: BorderSide(color: AppTheme.primaryEmerald, width: 1.2),
         ),
-        color: isDark ? AppTheme.primaryBlue.withOpacity(0.04) : Colors.white,
+        color: isDark ? AppTheme.primaryEmerald.withOpacity(0.04) : Colors.white,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
           child: Column(
@@ -133,7 +139,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 20,
-                              color: AppTheme.primaryBlueDark,
+                              color: AppTheme.primaryEmeraldDark,
                             ),
                           ),
                         if (company != null && company.trim().isNotEmpty)
@@ -154,7 +160,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                   Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryBlue),
+                        icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryEmerald),
                         tooltip: 'Edit',
                         onPressed: () => _showEditDialog(context, scan, ocr ?? OcrResult(rawText: scan.text)),
                       ),
@@ -178,63 +184,81 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                   ),
                 ),
               ),
+              // Show phone numbers with corresponding name (if available)
               if (phones.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  child: Wrap(
-                    spacing: 8,
-                    children: phones.map((phone) => GestureDetector(
-                      onTap: () async {
-                        final uri = Uri(scheme: 'tel', path: phone);
-                        if (await canLaunchUrl(uri)) {
-                          await launchUrl(uri);
-                        }
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryBlue.withOpacity(0.10),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppTheme.primaryBlue, width: 1),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (int i = 0; i < phones.length; i++)
+                        Row(
                           children: [
-                            Icon(Icons.phone_rounded, color: AppTheme.primaryBlue, size: 18),
-                            const SizedBox(width: 6),
-                            Text(phone, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryBlue)),
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 6, right: 8),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryEmerald.withOpacity(0.10),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppTheme.primaryEmerald, width: 1),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.phone_rounded, color: AppTheme.primaryEmerald, size: 18),
+                                  const SizedBox(width: 6),
+                                  Text(phones[i], style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryEmerald)),
+                                ],
+                              ),
+                            ),
+                            // Show name next to phone if available
+                            if (name != null && name.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: Text(
+                                  name,
+                                  style: TextStyle(fontWeight: FontWeight.w500, color: AppTheme.textSecondary),
+                                ),
+                              ),
                           ],
                         ),
-                      ),
-                    )).toList(),
+                    ],
                   ),
                 ),
-              if (email != null && email.trim().isNotEmpty)
+              // Show emails separated
+              if (emails.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 2, bottom: 4),
-                  child: GestureDetector(
-                    onTap: () async {
-                      final uri = Uri(scheme: 'mailto', path: email);
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryBlue.withOpacity(0.10),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.primaryBlue, width: 1),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.email_rounded, color: AppTheme.primaryBlue, size: 18),
-                          const SizedBox(width: 6),
-                          Text(email, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryBlue)),
-                        ],
-                      ),
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final email in emails)
+                        GestureDetector(
+                          onTap: () async {
+                            final uri = Uri(scheme: 'mailto', path: email);
+                            if (await canLaunchUrl(uri)) {
+                              await launchUrl(uri);
+                            }
+                          },
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: AppTheme.primaryEmerald.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppTheme.primaryEmerald, width: 1),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.email_rounded, color: AppTheme.primaryEmerald, size: 18),
+                                const SizedBox(width: 6),
+                                Text(email, style: TextStyle(fontWeight: FontWeight.w600, color: AppTheme.primaryEmerald)),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               if ((name == null || name.trim().isEmpty) && scan.title.trim().isNotEmpty)
@@ -253,20 +277,20 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                     debugPrint('company: $company');
                     debugPrint('names: ${[name ?? "Unknown"]}');
                     debugPrint('phones: $phones');
-                    debugPrint('email: ${email ?? "N/A"}');
+                    debugPrint('emails: $emails');
                     debugPrint('rawText: ${scan.text}');
                     Navigator.pushNamed(context, Routes.card, arguments: {
                       'company': company,
                       'names': [name ?? "Unknown"],
                       'phones': phones,
-                      'email': email ?? "N/A",
+                      'emails': emails,
                       'rawText': scan.text,
                     });
                   },
-                  icon: const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.primaryBlue),
-                  label: const Text("Details", style: TextStyle(color: AppTheme.primaryBlue, fontWeight: FontWeight.w600)),
+                  icon: const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.primaryEmerald),
+                  label: const Text("Details", style: TextStyle(color: AppTheme.primaryEmerald, fontWeight: FontWeight.w600)),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.primaryBlue,
+                    foregroundColor: AppTheme.primaryEmerald,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     minimumSize: Size(0, 0),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -288,13 +312,13 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: AppTheme.primaryBlue.withOpacity(0.08),
+              color: AppTheme.primaryEmerald.withOpacity(0.08),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.inventory_2_rounded, size: 64, color: AppTheme.primaryBlue),
+            child: const Icon(Icons.inventory_2_rounded, size: 64, color: AppTheme.primaryEmerald),
           ),
           const SizedBox(height: 20),
-          Text("No documents saved yet!", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.primaryBlue)),
+          Text("No documents saved yet!", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppTheme.primaryEmerald)),
           const SizedBox(height: 10),
           Text("Scan and save your important documents for instant access.", textAlign: TextAlign.center, style: TextStyle(color: Colors.grey[700])),
           const SizedBox(height: 24),
@@ -303,7 +327,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
             icon: const Icon(Icons.add_a_photo_rounded, size: 20),
             label: const Text("Start Scanning", style: TextStyle(fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppTheme.primaryBlue,
+              backgroundColor: AppTheme.primaryEmerald,
               foregroundColor: Colors.white,
               minimumSize: const Size(180, 48),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -406,7 +430,7 @@ class _SavedCardsScreenState extends State<SavedCardsScreen> {
                     icon: const Icon(Icons.save_rounded),
                     label: const Text('Save Changes'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryBlue,
+                      backgroundColor: AppTheme.primaryEmerald,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

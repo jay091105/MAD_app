@@ -17,7 +17,7 @@ class SettingsScreen extends StatelessWidget {
       appBar: AppBar(
         title: Row(
           children: [
-            Icon(Icons.settings_rounded, color: AppTheme.primaryBlue, size: 28),
+            Icon(Icons.settings_rounded, color: AppTheme.primaryEmerald, size: 28),
             const SizedBox(width: 10),
             Text('Settings', style: TextStyle(fontWeight: FontWeight.bold)),
           ],
@@ -37,7 +37,7 @@ class SettingsScreen extends StatelessWidget {
             },
             secondary: Icon(
               themeService.isDarkMode ? Icons.dark_mode : Icons.light_mode,
-              color: AppTheme.primaryBlue,
+              color: AppTheme.primaryEmerald,
             ),
           ),
           const Divider(),
@@ -46,26 +46,26 @@ class SettingsScreen extends StatelessWidget {
             leading: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
+                color: AppTheme.primaryEmerald.withOpacity(0.08),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.person_outline, color: AppTheme.primaryBlue),
+              child: Icon(Icons.person_outline, color: AppTheme.primaryEmerald),
             ),
             title: Text('Edit Profile', style: TextStyle(fontWeight: FontWeight.bold)),
-            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryBlue),
+            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryEmerald),
             onTap: () => Navigator.pushNamed(context, Routes.editProfile),
           ),
           ListTile(
             leading: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
+                color: AppTheme.primaryEmerald.withOpacity(0.08),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.lock_outline, color: AppTheme.primaryBlue),
+              child: Icon(Icons.lock_outline, color: AppTheme.primaryEmerald),
             ),
             title: Text('Change Password', style: TextStyle(fontWeight: FontWeight.bold)),
-            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryBlue),
+            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryEmerald),
             onTap: () async {
               try {
                 final email = authService.currentUser?.email;
@@ -94,26 +94,26 @@ class SettingsScreen extends StatelessWidget {
             leading: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
+                color: AppTheme.primaryEmerald.withOpacity(0.08),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.notifications_none, color: AppTheme.primaryBlue),
+              child: Icon(Icons.notifications_none, color: AppTheme.primaryEmerald),
             ),
             title: Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
-            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryBlue),
+            trailing: Icon(Icons.chevron_right, color: AppTheme.primaryEmerald),
             onTap: () {},
           ),
           ListTile(
             leading: Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
+                color: AppTheme.primaryEmerald.withOpacity(0.08),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.language, color: AppTheme.primaryBlue),
+              child: Icon(Icons.language, color: AppTheme.primaryEmerald),
             ),
             title: Text('Language', style: TextStyle(fontWeight: FontWeight.bold)),
-            trailing: Text('English (US)', style: TextStyle(color: AppTheme.primaryBlue)),
+            trailing: Text('English (US)', style: TextStyle(color: AppTheme.primaryEmerald)),
             onTap: () {},
           ),
           const Divider(),
@@ -175,7 +175,7 @@ class SettingsScreen extends StatelessWidget {
         style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.bold,
-          color: AppTheme.primaryBlue,
+          color: AppTheme.primaryEmerald,
           letterSpacing: 1.2,
         ),
       ),

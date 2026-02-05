@@ -81,7 +81,7 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Icon(Icons.document_scanner_rounded, color: AppTheme.primaryBlue, size: 28),
+            Icon(Icons.document_scanner_rounded, color: AppTheme.primaryEmerald, size: 28),
             const SizedBox(width: 10),
             const Text("Scan Document", style: TextStyle(fontWeight: FontWeight.bold)),
           ],
@@ -109,10 +109,10 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
                         Container(
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryBlue.withOpacity(0.08),
+                            color: AppTheme.primaryEmerald.withOpacity(0.08),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.camera_alt_rounded, size: 48, color: AppTheme.primaryBlue),
+                          child: const Icon(Icons.camera_alt_rounded, size: 48, color: AppTheme.primaryEmerald),
                         ),
                         const SizedBox(height: 32),
                         Text(
@@ -120,7 +120,7 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: AppTheme.primaryBlue,
+                            color: AppTheme.primaryEmerald,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -138,7 +138,7 @@ class _UploadImageScreenState extends State<UploadImageScreen> {
                           icon: const Icon(Icons.add_a_photo_rounded, size: 20),
                           label: const Text("Scan Document", style: TextStyle(fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryBlue,
+                            backgroundColor: AppTheme.primaryEmerald,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(220, 56),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

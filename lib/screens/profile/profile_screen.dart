@@ -70,7 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Icon(Icons.person_rounded, color: AppTheme.primaryBlue, size: 28),
+            Icon(Icons.person_rounded, color: AppTheme.primaryEmerald, size: 28),
             const SizedBox(width: 10),
             const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold)),
           ],
@@ -83,12 +83,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               await Navigator.pushNamed(context, Routes.editProfile);
               _fetchProfile();
             },
-            icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryBlue),
+            icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryEmerald),
             tooltip: "Edit Profile",
           ),
           IconButton(
             onPressed: () => Navigator.pushNamed(context, Routes.settings),
-            icon: const Icon(Icons.settings_outlined, color: AppTheme.primaryBlue),
+            icon: const Icon(Icons.settings_outlined, color: AppTheme.primaryEmerald),
           ),
           const SizedBox(width: 8),
         ],
@@ -118,11 +118,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.primaryBlue, width: 2),
+              border: Border.all(color: AppTheme.primaryEmerald, width: 2),
             ),
             child: CircleAvatar(
               radius: 50,
-              backgroundColor: AppTheme.primaryBlue.withOpacity(0.08),
+              backgroundColor: AppTheme.primaryEmerald.withOpacity(0.08),
               child: Text(
                 (displayName != null && displayName != "N/A" && displayName.isNotEmpty)
                     ? displayName.substring(0, 1).toUpperCase()
@@ -130,7 +130,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 style: const TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryBlue,
+                  color: AppTheme.primaryEmerald,
                 ),
               ),
             ),
@@ -138,7 +138,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 16),
           Text(
             displayName ?? "N/A",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.primaryBlue),
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.primaryEmerald),
           ),
           const SizedBox(height: 4),
           Text(
@@ -193,10 +193,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: AppTheme.primaryBlue.withOpacity(0.08),
+                color: AppTheme.primaryEmerald.withOpacity(0.08),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 22, color: AppTheme.primaryBlue),
+              child: Icon(icon, size: 22, color: AppTheme.primaryEmerald),
             ),
             const SizedBox(width: 16),
             Expanded(

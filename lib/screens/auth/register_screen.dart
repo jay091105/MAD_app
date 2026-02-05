@@ -95,7 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 32),
                 Row(
                   children: [
-                    Icon(Icons.person_add_rounded, color: AppTheme.primaryBlue, size: 32),
+                    Icon(Icons.person_add_rounded, color: AppTheme.primaryEmerald, size: 32),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -103,7 +103,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryBlue,
+                          color: AppTheme.primaryEmerald,
                           letterSpacing: -1.0,
                         ),
                       ),
@@ -166,7 +166,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ElevatedButton(
                           onPressed: _isLoading ? null : _handleRegister,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryBlue,
+                            backgroundColor: AppTheme.primaryEmerald,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(double.infinity, 56),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

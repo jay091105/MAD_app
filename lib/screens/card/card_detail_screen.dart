@@ -182,7 +182,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         border: Border.all(color: Theme.of(context).colorScheme.outline.withOpacity(0.08)),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.primaryBlue.withOpacity(0.04),
+            color: AppTheme.primaryEmerald.withOpacity(0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -190,7 +190,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppTheme.primaryBlue, size: 22),
+          Icon(icon, color: AppTheme.primaryEmerald, size: 22),
           SizedBox(width: 18),
           Expanded(
             child: Column(
