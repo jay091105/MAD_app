@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
+import '../../services/notification_service.dart';
 
 class CardDetailScreen extends StatefulWidget {
   const CardDetailScreen({super.key});
@@ -328,6 +329,8 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
 
       setState(() => _isEditing = false);
       _showSnack('Saved successfully');
+      await NotificationService.instance.showCardSavedNotification();
+      await NotificationService.instance.scheduleReviewReminder();
     } catch (e) {
       _showSnack('Save failed: $e');
     } finally {
