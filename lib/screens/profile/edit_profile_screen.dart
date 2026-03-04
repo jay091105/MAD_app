@@ -1,3 +1,5 @@
+﻿import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_theme.dart';
@@ -6,55 +8,64 @@ import '../../utils/validators.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
-
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
-  late TextEditingController _nameController;
-  late TextEditingController _phoneController;
-  late TextEditingController _bioController;
-  bool _isSaving = false;
+  final _formKey   = GlobalKey<FormState>();
+  late  TextEditingController _nameCtrl, _phoneCtrl, _bioCtrl;
+  bool  _isSaving  = false;
 
   @override
   void initState() {
     super.initState();
     final user = context.read<AuthService>().currentUser;
-    _nameController = TextEditingController(text: user?.name);
-    _phoneController = TextEditingController(text: user?.phone);
-    _bioController = TextEditingController(text: user?.bio);
+    _nameCtrl  = TextEditingController(text: user?.displayName ?? '');
+    _phoneCtrl = TextEditingController();
+    _bioCtrl   = TextEditingController();
+    _loadFirestoreData();
+  }
+
+  Future<void> _loadFirestoreData() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+    final d = doc.data();
+    if (d != null && mounted) {
+      _phoneCtrl.text = d['phone'] as String? ?? '';
+      _bioCtrl.text   = d['bio']   as String? ?? '';
+      setState(() {});
+    }
   }
 
   @override
-  void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _bioController.dispose();
-    super.dispose();
-  }
+  void dispose() { _nameCtrl.dispose(); _phoneCtrl.dispose(); _bioCtrl.dispose(); super.dispose(); }
 
-  Future<void> _handleSave() async {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isSaving = true);
     try {
-      await context.read<AuthService>().updateProfile(
-        name: _nameController.text.trim(),
-      );
+      await context.read<AuthService>().updateProfile(name: _nameCtrl.text.trim());
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+          'name':  _nameCtrl.text.trim(),
+          'phone': _phoneCtrl.text.trim(),
+          'bio':   _bioCtrl.text.trim(),
+          'email': user.email,
+        }, SetOptions(merge: true));
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("Profile updated successfully")),
+          const SnackBar(content: Text('Profile updated successfully'), backgroundColor: AppTheme.accentGreen),
         );
         Navigator.pop(context);
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.redAccent),
-        );
-      }
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.errorRed),
+      ); }
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
@@ -63,58 +74,43 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text("Edit Profile"),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Edit Profile'), leading: const BackButton()),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildFieldLabel("FULL NAME"),
+              _lbl('Full name'),
               TextFormField(
-                controller: _nameController,
-                decoration: const InputDecoration(
-                  hintText: "Enter your name",
-                  prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-                ),
+                controller: _nameCtrl,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(hintText: 'Your full name'),
                 validator: Validators.validateName,
               ),
-              const SizedBox(height: 24),
-              
-              _buildFieldLabel("PHONE NUMBER"),
+              const SizedBox(height: 20),
+              _lbl('Phone number'),
               TextFormField(
-                controller: _phoneController,
-                decoration: const InputDecoration(
-                  hintText: "Enter phone number",
-                  prefixIcon: Icon(Icons.phone_iphone_rounded, size: 20),
-                ),
+                controller: _phoneCtrl,
                 keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(hintText: '+1 555 000 0000'),
               ),
-              const SizedBox(height: 24),
-
-              _buildFieldLabel("BIO"),
+              const SizedBox(height: 20),
+              _lbl('Bio'),
               TextFormField(
-                controller: _bioController,
-                decoration: const InputDecoration(
-                  hintText: "Tell us about yourself",
-                  prefixIcon: Icon(Icons.info_outline_rounded, size: 20),
-                ),
+                controller: _bioCtrl,
                 maxLines: 3,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(hintText: 'A short bio about yourself'),
               ),
-              const SizedBox(height: 48),
-
+              const SizedBox(height: 36),
               ElevatedButton(
-                onPressed: _isSaving ? null : _handleSave,
-                child: _isSaving 
-                  ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text("Save Changes"),
+                onPressed: _isSaving ? null : _save,
+                child: _isSaving
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Save changes'),
               ),
             ],
           ),
@@ -123,18 +119,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     );
   }
 
-  Widget _buildFieldLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppTheme.primaryEmerald,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 1.2,
-        ),
-      ),
-    );
-  }
+  Widget _lbl(String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+  );
 }

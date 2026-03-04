@@ -5,10 +5,12 @@ class AppConstants {
 
   // 🔹 API
   // Physical phone → use your PC local network IP
-  static const String baseApiUrl = "http://10.71.53.144:5000";
+  static const String baseApiUrl = "http://192.168.29.181:5000";
   static const String ocrEndpoint = "/ocr";
 
   // 🔹 Timeouts
+  // Backend processes a resized 576x1024 image in ~15-40s on CPU.
+  // 90s gives comfortable headroom without waiting forever on hard failures.
   static const int apiTimeoutSeconds = 90;
 
   // 🔹 UI Spacing

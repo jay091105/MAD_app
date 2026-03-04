@@ -1,54 +1,37 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../services/auth_service.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({Key? key}) : super(key: key);
-
+  const ResetPasswordScreen({super.key});
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
-  bool _isLoading = false;
+  final _formKey      = GlobalKey<FormState>();
+  final _emailCtrl    = TextEditingController();
+  bool  _isLoading    = false;
 
   @override
-  void dispose() {
-    _emailController.dispose();
-    super.dispose();
-  }
+  void dispose() { _emailCtrl.dispose(); super.dispose(); }
 
   Future<void> _handleReset() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
     try {
-      await AuthService().forgotPassword(
-        _emailController.text.trim(),
-      );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Password reset email sent. Please check your inbox.',
-          ),
-          backgroundColor: AppTheme.accentGreen,
-        ),
-      );
-
-      Navigator.pop(context); // back to login
+      await AuthService().forgotPassword(_emailCtrl.text.trim());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reset email sent — check your inbox.'),
+              backgroundColor: AppTheme.accentGreen),
+        );
+        Navigator.pop(context);
+      }
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.toString()),
-          backgroundColor: Colors.redAccent,
-        ),
-      );
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.errorRed),
+      ); }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -57,45 +40,35 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Reset Password')),
+      appBar: AppBar(title: const Text('Reset Password'), leading: const BackButton()),
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Forgot Password',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 24),
+              Text('Forgot Password', style: Theme.of(context).textTheme.headlineMedium),
+              const SizedBox(height: 8),
+              Text('Enter your email to receive a reset link.', style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 32),
               TextFormField(
-                controller: _emailController,
+                controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Enter your email';
-                  }
-                  if (!value.contains('@')) {
-                    return 'Enter a valid email';
-                  }
+                decoration: const InputDecoration(hintText: 'you@email.com'),
+                validator: (v) {
+                  if (v == null || v.isEmpty) return 'Enter your email';
+                  if (!v.contains('@')) return 'Enter a valid email';
                   return null;
                 },
               ),
               const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _handleReset,
-                  child: _isLoading
-                      ? const CircularProgressIndicator()
-                      : const Text('Send Reset Email'),
-                ),
+              ElevatedButton(
+                onPressed: _isLoading ? null : _handleReset,
+                child: _isLoading
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Text('Send Reset Email'),
               ),
             ],
           ),

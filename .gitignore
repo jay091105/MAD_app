@@ -34,10 +34,10 @@ Thumbs.db
 build/
 coverage/
 **/doc/api/
-pubspec.lock
+# NOTE: pubspec.lock must be committed for apps (not libraries).
 
 ############################
-# Android (ONLY)
+# Android (only target platform)
 ############################
 android/.gradle/
 android/app/build/
@@ -50,26 +50,48 @@ android/.cxx/
 android/key.properties
 android/**/*.keystore
 android/**/*.jks
+# gradlew and gradlew.bat must NOT be ignored - required for builds.
 
 ############################
-# Python
+# Other platforms - not targeted, ignore entirely
+############################
+ios/
+macos/
+linux/
+windows/
+web/
+
+############################
+# Python / Backend
 ############################
 backend/__pycache__/
 backend/*.pyc
+backend/*.pyo
+**/__pycache__/
+**/*.pyc
 backend/venv/
 backend/.env
 backend/easyocr_models/
+.pytest_cache/
+.ipynb_checkpoints/
+.mypy_cache/
+.cache/pip/
+
+# Virtual environment at project root
+.venv/
+venv/
+env/
 
 ############################
-# Environment Variables & Secrets
+# Secrets & Environment Variables
 ############################
 .env
 .env.*
-firebase_service_account.json
+*.env
+backend/firebase_service_account.json
+# android/app/google-services.json is intentionally tracked.
 
 ############################
-# Gradle
+# Gradle local cache
 ############################
 .gradle/
-gradlew
-gradlew.bat

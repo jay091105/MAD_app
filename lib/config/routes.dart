@@ -31,6 +31,7 @@ class Routes {
     login: (context) => const LoginScreen(),
     register: (context) => const RegisterScreen(),
     forgotPassword: (context) => const ForgotPasswordScreen(),
+    resetPassword: (context) => const ResetPasswordScreen(),
     dashboard: (context) => const DashboardScreen(),
     search: (context) => const SearchScreen(),
     upload: (context) => const UploadImageScreen(),

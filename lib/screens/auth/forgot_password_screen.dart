@@ -2,55 +2,33 @@ import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../utils/validators.dart';
+import '../../config/routes.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
-
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final _emailController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
-  bool _isLoading = false;
+  final _emailCtrl = TextEditingController();
+  final _formKey   = GlobalKey<FormState>();
+  bool  _isLoading = false;
+  bool  _sent      = false;
 
   @override
-  void dispose() {
-    _emailController.dispose();
-    super.dispose();
-  }
+  void dispose() { _emailCtrl.dispose(); super.dispose(); }
 
-  Future<void> _handleResetPassword() async {
+  Future<void> _handleReset() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
-    final authService = AuthService();
-
     try {
-      await authService.forgotPassword(_emailController.text.trim());
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Password reset email sent! Please check your inbox.'),
-            backgroundColor: AppTheme.accentGreen,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-        );
-        Navigator.pushReplacementNamed(context, '/login');
-      }
+      await AuthService().forgotPassword(_emailCtrl.text.trim());
+      if (mounted) setState(() => _sent = true);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.redAccent,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-        );
-      }
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.errorRed),
+      ); }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -58,67 +36,66 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
-      ),
+      appBar: AppBar(leading: const BackButton(), elevation: 0),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 20.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  "Reset Password",
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                    letterSpacing: -1.0,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  "Enter your email address and we'll send you a link to reset your password.",
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: AppTheme.textSecondary,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 56),
-                
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    hintText: "Email address",
-                    prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                  ),
-                  validator: Validators.validateEmail,
-                ),
-                const SizedBox(height: 48),
-                
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _handleResetPassword,
-                  child: _isLoading 
-                    ? const SizedBox(
-                        height: 20, 
-                        width: 20, 
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentGreen)
-                      )
-                    : const Text("Send Reset Link"),
-                ),
-              ],
-            ),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          child: _sent ? _buildSuccess(textTheme) : _buildForm(textTheme),
         ),
       ),
     );
   }
+
+  Widget _buildForm(TextTheme t) => Form(
+    key: _formKey,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Reset password', style: t.displaySmall),
+        const SizedBox(height: 8),
+        Text("Enter your email and we'll send a reset link.", style: t.bodyMedium),
+        const SizedBox(height: 36),
+        const Text('Email address', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (_) => _handleReset(),
+          decoration: const InputDecoration(hintText: 'you@email.com'),
+          validator: Validators.validateEmail,
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton(
+          onPressed: _isLoading ? null : _handleReset,
+          child: _isLoading
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : const Text('Send reset link'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _buildSuccess(TextTheme t) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Container(
+        width: 72, height: 72,
+        decoration: BoxDecoration(color: AppTheme.accentGreen.withValues(alpha: 0.12), shape: BoxShape.circle),
+        child: const Icon(Icons.mark_email_read_outlined, color: AppTheme.accentGreen, size: 36),
+      ),
+      const SizedBox(height: 24),
+      Text('Check your inbox', style: t.headlineMedium),
+      const SizedBox(height: 8),
+      Text("We've sent a password reset link to ${_emailCtrl.text.trim()}",
+          textAlign: TextAlign.center, style: t.bodyMedium),
+      const SizedBox(height: 32),
+      OutlinedButton(
+        onPressed: () => Navigator.pushReplacementNamed(context, Routes.login),
+        child: const Text('Back to sign in'),
+      ),
+    ],
+  );
 }

@@ -1,75 +1,55 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../../config/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../utils/validators.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
-
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
-  final _authService = AuthService();
-  bool _isLoading = false;
+  final _formKey           = GlobalKey<FormState>();
+  final _nameCtrl          = TextEditingController();
+  final _emailCtrl         = TextEditingController();
+  final _passwordCtrl      = TextEditingController();
+  final _confirmCtrl       = TextEditingController();
+  final _authService       = AuthService();
+  bool  _isLoading         = false;
+  bool  _obscurePass       = true;
+  bool  _obscureConfirm    = true;
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
+    _nameCtrl.dispose(); _emailCtrl.dispose();
+    _passwordCtrl.dispose(); _confirmCtrl.dispose();
     super.dispose();
   }
 
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => _isLoading = true);
-
     try {
       final success = await _authService.signUpWithEmail(
-        _nameController.text.trim(),
-        _emailController.text.trim(),
-        _passwordController.text,
+        _nameCtrl.text.trim(), _emailCtrl.text.trim(), _passwordCtrl.text,
       );
       if (mounted && success) {
-        Navigator.pushReplacementNamed(context, '/login');
+        Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Registration successful! Please log in.'),
-            backgroundColor: AppTheme.accentGreen,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
+          const SnackBar(content: Text('Account created! Please sign in.'),
+            backgroundColor: AppTheme.accentGreen),
         );
-      } else {
+      } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Registration failed.'),
-            backgroundColor: Colors.redAccent,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
+          const SnackBar(content: Text('Registration failed. Try again.'),
+            backgroundColor: AppTheme.errorRed),
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
-            backgroundColor: Colors.redAccent,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          ),
-        );
-      }
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString()), backgroundColor: AppTheme.errorRed),
+      ); }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -77,120 +57,73 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leading: const BackButton(),
+        elevation: 0,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 20.0),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('Create account', style: textTheme.displaySmall),
+                const SizedBox(height: 6),
+                Text('Join VisiScan and manage your documents with AI.', style: textTheme.bodyMedium),
                 const SizedBox(height: 32),
-                Row(
-                  children: [
-                    Icon(Icons.person_add_rounded, color: AppTheme.primaryEmerald, size: 32),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        "Create Account",
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                          color: AppTheme.primaryEmerald,
-                          letterSpacing: -1.0,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  "Join Complete and organize your documents with AI-powered clarity.",
-                  style: TextStyle(color: AppTheme.textSecondary, fontSize: 16, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 24),
-                Card(
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  color: Theme.of(context).cardTheme.color,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-                    child: Column(
-                      children: [
-                        TextFormField(
-                          controller: _nameController,
-                          decoration: const InputDecoration(
-                            hintText: "Full name",
-                            prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
-                          ),
-                          validator: Validators.validateName,
-                        ),
-                        const SizedBox(height: 20),
-                        TextFormField(
-                          controller: _emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            hintText: "Email address",
-                            prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),
-                          ),
-                          validator: Validators.validateEmail,
-                        ),
-                        const SizedBox(height: 20),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            hintText: "Password",
-                            prefixIcon: Icon(Icons.lock_open_rounded, size: 20),
-                          ),
-                          validator: Validators.validatePassword,
-                        ),
-                        const SizedBox(height: 20),
-                        TextFormField(
-                          controller: _confirmPasswordController,
-                          obscureText: true,
-                          decoration: const InputDecoration(
-                            hintText: "Confirm password",
-                            prefixIcon: Icon(Icons.lock_outline_rounded, size: 20),
-                          ),
-                          validator: (value) => Validators.validateConfirmPassword(value, _passwordController.text),
-                        ),
-                        const SizedBox(height: 32),
-                        ElevatedButton(
-                          onPressed: _isLoading ? null : _handleRegister,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primaryEmerald,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size(double.infinity, 56),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          ),
-                          child: _isLoading
-                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentGreen))
-                              : const Text("Create Account", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        ),
-                      ],
+                _lbl('Full name'),
+                TextFormField(controller: _nameCtrl, textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(hintText: 'Your full name'),
+                  validator: Validators.validateName),
+                const SizedBox(height: 16),
+                _lbl('Email address'),
+                TextFormField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(hintText: 'you@email.com'),
+                  validator: Validators.validateEmail),
+                const SizedBox(height: 16),
+                _lbl('Password'),
+                TextFormField(controller: _passwordCtrl, obscureText: _obscurePass,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(
+                    hintText: '',
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscurePass ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                      onPressed: () => setState(() => _obscurePass = !_obscurePass),
                     ),
                   ),
+                  validator: Validators.validatePassword),
+                const SizedBox(height: 16),
+                _lbl('Confirm password'),
+                TextFormField(controller: _confirmCtrl, obscureText: _obscureConfirm,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _handleRegister(),
+                  decoration: InputDecoration(
+                    hintText: '',
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureConfirm ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+                      onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+                    ),
+                  ),
+                  validator: (v) => Validators.validateConfirmPassword(v, _passwordCtrl.text)),
+                const SizedBox(height: 32),
+                ElevatedButton(
+                  onPressed: _isLoading ? null : _handleRegister,
+                  child: _isLoading
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Text('Create account'),
                 ),
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
-                      "Already have an account? ",
-                      style: TextStyle(color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text("Sign In", style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
+                    Text('Already have an account?', style: textTheme.bodyMedium),
+                    const SizedBox(width: 4),
+                    TextButton(onPressed: () => Navigator.pop(context), child: const Text('Sign in')),
                   ],
                 ),
               ],
@@ -200,4 +133,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
   }
+
+  Widget _lbl(String t) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+  );
 }

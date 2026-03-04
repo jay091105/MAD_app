@@ -1,91 +1,144 @@
 class OcrResult {
   final String rawText;
-  final String? name;
-  final String? company;
+  final String? personName;
+  final String? shopName;
   final List<String> phones;
   final String? email;
+  final String? address;
+  final List<String> otherDetails;
+
+  // Backward-compat surface for existing callers.
+  String? get name => personName;
+  String? get company => shopName;
+  List<String> get names =>
+      personName != null && personName!.isNotEmpty ? [personName!] : const [];
+  List<String> get other => otherDetails;
 
   OcrResult({
     required this.rawText,
-    this.name,
-    this.company,
+    this.personName,
+    this.shopName,
     this.phones = const [],
     this.email,
+    this.address,
+    this.otherDetails = const [],
   });
 
   String get suggestedTitle {
-    if (company != null && company!.isNotEmpty) return company!;
-    if (name != null && name!.isNotEmpty) return name!;
-    return "Scanned Document";
+    if (shopName != null && shopName!.isNotEmpty) return shopName!;
+    if (personName != null && personName!.isNotEmpty) return personName!;
+    return 'Scanned Document';
   }
 
+  /// Preferred path: use backend structured JSON
+  factory OcrResult.fromParsed(String rawText, Map<String, dynamic> parsed) {
+    final rawPhones = (parsed['phones'] as List?)?.cast<String>() ?? [];
+    final rawOther = (parsed['other_details'] as List?)?.cast<String>() ?? [];
+
+    final phones = <String>[];
+    for (final p in rawPhones) {
+      if (!phones.contains(p)) phones.add(p);
+    }
+
+    return OcrResult(
+      rawText: parsed['raw_text'] as String? ?? rawText,
+      personName: parsed['person_name'] as String?, // will usually be null
+      shopName: parsed['shop_name'] as String?,
+      phones: phones,
+      email: parsed['email'] as String?,
+      address: parsed['address'] as String?,
+      otherDetails: rawOther,
+    );
+  }
+
+  /// Fallback path: light client-side parsing when backend structured data
+  /// is unavailable. Person name is not auto-detected.
   factory OcrResult.fromRawText(String text) {
-    // Clean up raw OCR text: remove excessive symbols, normalize whitespace, preserve numbers, words, emails, phone numbers
-    String cleanedText = text.replaceAll(RegExp(r'[^\w\d@.\-+\s\n,:;()\/\\]'), ' ');
-    cleanedText = cleanedText.replaceAll(RegExp(r'[\s]{2,}'), ' ');
-    cleanedText = cleanedText.replaceAll(RegExp(r'\n{2,}'), '\n').trim();
-    final lines = cleanedText.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+    String cleaned = text
+        .replaceAll(RegExp(r'[^\w\d@.\-+\s\n,:;()\/\\]'), ' ')
+        .replaceAll(RegExp(r'[ \t]{2,}'), ' ')
+        .replaceAll(RegExp(r'\n{2,}'), '\n')
+        .trim();
+    final lines = cleaned
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+
     String? email;
-    List<String> phones = [];
-    String? name;
-    String? company;
+    final List<String> phones = [];
+    String? personName;
+    String? shopName;
+    String? address;
+    final List<String> other = [];
+
+    final phoneRe = RegExp(r'(?:\+91[\s-]*|0091[\s-]*|0)?([6-9]\d{9})(?!\d)');
+    final emailRe = RegExp(r'[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}');
+    final addrKw = RegExp(
+        r'\b(road|rd|street|market|phase|sector|opp|opposite|near|nagar|colony|block|lane|avenue|marg|vihar|enclave|park|chowk|circle|plot|flat|house|building|bldg|village|city|town|state)\b',
+        caseSensitive: false);
+    final pinRe = RegExp(r'\b[1-9]\d{5}\b');
+
+    bool isUpper(String line) {
+      final letters = line.replaceAll(RegExp(r'[^A-Za-z]'), '');
+      if (letters.length < 4) return false;
+      final upperCount = letters.split('').where((c) => c == c.toUpperCase()).length;
+      return upperCount / letters.length >= 0.7;
+    }
+
     try {
-      final emailRegex = RegExp(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}');
-      final phoneRegex = RegExp(r'(\+?\d{1,4}[\s\-]?)?(\(?\d{2,5}\)?[\s\-]?)?[\d\s\-]{7,15}');
-      for (var line in lines) {
-        try {
-          if (email == null) {
-            final emailMatch = emailRegex.firstMatch(line);
-            if (emailMatch != null) {
-              email = emailMatch.group(0);
-            }
-          }
-          final phoneMatches = phoneRegex.allMatches(line);
-          for (var match in phoneMatches) {
-            final p = match.group(0)?.trim() ?? '';
-            if (p.replaceAll(RegExp(r'\D'), '').length >= 10) {
-              if (!phones.contains(p)) phones.add(p);
-            }
-          }
-        } catch (_) { continue; }
-      }
-      final commonLabels = ['phone', 'email', 'mobile', 'tel', 'fax', 'web', 'website', 'address', 'www', 'p:', 'e:', 'm:'];
-      final companySuffixes = ['inc', 'ltd', 'corp', 'llc', 'group', 'solutions', 'technologies', 'services', 'co.'];
-      for (int i = 0; i < lines.length && i < 8; i++) {
-        String line = lines[i];
-        String lowerLine = line.toLowerCase();
-        bool isLabel = commonLabels.any((label) => lowerLine.startsWith(label));
-        bool hasNumbers = line.contains(RegExp(r'\d'));
-        bool hasAt = line.contains('@');
-        if (isLabel || hasAt) continue;
-        if (company == null) {
-          bool hasSuffix = companySuffixes.any((suffix) => lowerLine.contains(suffix));
-          if (hasSuffix) {
-            company = line;
+      for (final line in lines) {
+        // email
+        if (email == null) {
+          final em = emailRe.firstMatch(line);
+          if (em != null) {
+            email = em.group(0);
             continue;
           }
         }
-        if (name == null && !hasNumbers && line.length > 3 && line.split(' ').length <= 4) {
-          name = line;
+
+        // phone
+        final lineNoLabel = line.replaceAll(
+            RegExp(r'\b(mob|mobile|ph|phone|tel|contact)\s*[:.\-]?\s*',
+                caseSensitive: false),
+            ' ');
+        bool hadPhone = false;
+        for (final m in phoneRe.allMatches(lineNoLabel)) {
+          final p = m.group(1) ?? '';
+          if (p.length == 10 && !phones.contains(p)) {
+            phones.add(p);
+            hadPhone = true;
+          }
         }
-      }
-      if (company == null && lines.isNotEmpty) {
-         String firstLine = lines[0];
-         if (!firstLine.contains('@') && !firstLine.contains(RegExp(r'\d')) && firstLine.length > 2) {
-           company = firstLine;
-           if (name == company) name = lines.length > 1 ? lines[1] : null;
-         }
+        if (hadPhone) continue;
+
+        // shop name heuristic (uppercase-heavy line)
+        if (shopName == null && isUpper(line) && line.length > 5) {
+          shopName = line;
+          continue;
+        }
+
+        // address
+        if (pinRe.hasMatch(line) ||
+            (addrKw.hasMatch(line) && RegExp(r'\d').hasMatch(line))) {
+          address ??= line;
+          continue;
+        }
+
+        if (line.length > 2) other.add(line);
       }
     } catch (_) {
-      // If regex fails, return safe empty values
-      return OcrResult(rawText: cleanedText, name: null, company: null, phones: [], email: null);
+      return OcrResult(rawText: cleaned);
     }
+
     return OcrResult(
-      rawText: cleanedText,
-      name: name,
-      company: company,
+      rawText: cleaned,
+      personName: personName,
+      shopName: shopName,
       phones: phones,
       email: email,
+      address: address,
+      otherDetails: other,
     );
   }
 }

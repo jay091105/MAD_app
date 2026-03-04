@@ -1,108 +1,93 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../../config/app_theme.dart';
 import '../../config/routes.dart';
-import '../../services/auth_service.dart';
 import '../../widgets/bottom_nav_bar.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
-
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  Map<String, dynamic>? _profileData;
+  Map<String, dynamic>? _data;
   bool _loading = true;
-  @override
-  void initState() {
-    super.initState();
-    _fetchProfile();
-  }
 
-  Future<void> _fetchProfile() async {
+  @override
+  void initState() { super.initState(); _fetch(); }
+
+  Future<void> _fetch() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      setState(() {
-        _profileData = null;
-        _loading = false;
-      });
-      return;
-    }
-    FirebaseFirestore.instance.collection('users').doc(user.uid).get().then((doc) {
-      final data = doc.data();
-      setState(() {
-        _profileData = data ?? {};
-        _loading = false;
-      });
-    });
+    if (user == null) { setState(() { _data = null; _loading = false; }); return; }
+    final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+    if (mounted) setState(() { _data = doc.data() ?? {}; _loading = false; });
   }
 
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text("Profile")),
-        body: const Center(child: Text("User not authenticated")),
-      );
+      return Scaffold(appBar: AppBar(title: const Text('Profile')),
+          body: const Center(child: Text('Not authenticated')));
     }
     if (_loading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text("Profile")),
-        body: const Center(child: CircularProgressIndicator()),
-      );
+      return Scaffold(appBar: AppBar(title: const Text('Profile')),
+          body: const Center(child: CircularProgressIndicator()));
     }
-    // Fallback to FirebaseAuth fields if Firestore fields missing
-    final data = _profileData ?? {};
-    final displayName = (data['name'] as String?)?.trim().isNotEmpty == true
-        ? (data['name'] as String?)?.trim()
-        : (user.displayName ?? "N/A");
-    final displayEmail = (data['email'] as String?)?.trim().isNotEmpty == true
-        ? (data['email'] as String?)?.trim()
-        : (user.email ?? "N/A");
-    final phone = (data['phone'] as String?)?.trim();
-    final bio = (data['bio'] as String?)?.trim();
+
+    final d            = _data ?? {};
+    final displayName  = _notEmpty(d['name'] as String?)  ?? user.displayName ?? 'N/A';
+    final displayEmail = _notEmpty(d['email'] as String?) ?? user.email ?? 'N/A';
+    final phone        = _notEmpty(d['phone'] as String?);
+    final bio          = _notEmpty(d['bio'] as String?);
+    final isDark       = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          children: [
-            Icon(Icons.person_rounded, color: AppTheme.primaryEmerald, size: 28),
-            const SizedBox(width: 10),
-            const Text("Profile", style: TextStyle(fontWeight: FontWeight.bold)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        elevation: 0,
+        title: const Text('Profile'),
         actions: [
           IconButton(
-            onPressed: () async {
-              await Navigator.pushNamed(context, Routes.editProfile);
-              _fetchProfile();
-            },
-            icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryEmerald),
-            tooltip: "Edit Profile",
+            icon: const Icon(Icons.edit_rounded),
+            tooltip: 'Edit',
+            onPressed: () async { await Navigator.pushNamed(context, Routes.editProfile); _fetch(); },
           ),
           IconButton(
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.pushNamed(context, Routes.settings),
-            icon: const Icon(Icons.settings_outlined, color: AppTheme.primaryEmerald),
           ),
           const SizedBox(width: 8),
         ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: Column(
           children: [
-            _buildProfileHeader(displayName, displayEmail),
+            _buildAvatar(displayName, isDark),
+            const SizedBox(height: 16),
+            Text(displayName, style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 4),
+            Text(displayEmail, style: Theme.of(context).textTheme.bodyMedium),
             const SizedBox(height: 36),
-            _buildInfoSection(context, phone, bio),
-            const SizedBox(height: 32),
-            _buildLogoutButton(context),
-            const SizedBox(height: 20),
+            _Section(title: 'Personal Information', children: [
+              _InfoRow(icon: Icons.phone_iphone_rounded, label: 'Phone',
+                  value: phone ?? 'Not provided'),
+              const SizedBox(height: 10),
+              _InfoRow(icon: Icons.info_outline_rounded, label: 'Bio',
+                  value: bio ?? 'No bio added'),
+            ]),
+            const SizedBox(height: 28),
+            ElevatedButton.icon(
+              onPressed: () async {
+                final nav = Navigator.of(context);
+                await FirebaseAuth.instance.signOut();
+                if (mounted) nav.pushNamedAndRemoveUntil(Routes.login, (_) => false);
+              },
+              icon: const Icon(Icons.logout_rounded, size: 18),
+              label: const Text('Sign out'),
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.errorRed),
+            ),
           ],
         ),
       ),
@@ -110,124 +95,79 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildProfileHeader(String? displayName, String? displayEmail) {
-    return Center(
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppTheme.primaryEmerald, width: 2),
-            ),
-            child: CircleAvatar(
-              radius: 50,
-              backgroundColor: AppTheme.primaryEmerald.withOpacity(0.08),
-              child: Text(
-                (displayName != null && displayName != "N/A" && displayName.isNotEmpty)
-                    ? displayName.substring(0, 1).toUpperCase()
-                    : "?",
-                style: const TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.primaryEmerald,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            displayName ?? "N/A",
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.primaryEmerald),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            displayEmail ?? "N/A",
-            style: TextStyle(color: Colors.grey[700]),
-          ),
-          if (displayName == null || displayName == "N/A" || displayEmail == null || displayEmail == "N/A")
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text("Profile data missing. Please update your profile.", style: TextStyle(color: Colors.red)),
-            ),
-        ],
+  Widget _buildAvatar(String name, bool isDark) {
+    final initial = name.isNotEmpty && name != 'N/A' ? name[0].toUpperCase() : '?';
+    return Container(
+      width: 88, height: 88,
+      decoration: BoxDecoration(
+        color: AppTheme.primaryEmerald.withValues(alpha: 0.12),
+        shape: BoxShape.circle,
+        border: Border.all(color: AppTheme.primaryEmerald, width: 2),
       ),
+      child: Center(child: Text(initial,
+          style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w700, color: AppTheme.primaryEmerald))),
     );
   }
 
-  Widget _buildInfoSection(BuildContext context, String? phone, String? bio) {
+  String? _notEmpty(String? s) => (s != null && s.trim().isNotEmpty) ? s.trim() : null;
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader("Personal Information"),
+        Text(title.toUpperCase(), style: const TextStyle(
+            fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.primaryEmerald, letterSpacing: 1.2)),
         const SizedBox(height: 12),
-        _buildInfoTile(context, Icons.phone_iphone_rounded, "Phone", (phone != null && phone.isNotEmpty) ? phone : "Not provided"),
-        _buildInfoTile(context, Icons.info_outline_rounded, "Bio", (bio != null && bio.isNotEmpty) ? bio : "No bio added yet"),
+        ...children,
       ],
     );
   }
+}
 
-  Widget _buildSectionHeader(String title) {
-    return Text(
-      title.toUpperCase(),
-      style: const TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-        color: AppTheme.primaryEmerald,
-        letterSpacing: 1.1,
-      ),
-    );
-  }
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label, value;
 
-  Widget _buildInfoTile(BuildContext context, IconData icon, String label, String value) {
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      color: Theme.of(context).cardTheme.color,
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryEmerald.withOpacity(0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 22, color: AppTheme.primaryEmerald),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 12)),
-                  Text(value, style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.darkCard : Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: isDark ? AppTheme.darkBorder : AppTheme.borderColor),
       ),
-    );
-  }
-
-  Widget _buildLogoutButton(BuildContext context) {
-    return ElevatedButton.icon(
-      onPressed: () async {
-        await FirebaseAuth.instance.signOut();
-        if (!context.mounted) return;
-        Navigator.pushNamedAndRemoveUntil(context, Routes.login, (route) => false);
-      },
-      icon: const Icon(Icons.logout_rounded, size: 20),
-      label: const Text("Sign Out", style: TextStyle(fontWeight: FontWeight.bold)),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppTheme.errorRed,
-        foregroundColor: Colors.white,
-        minimumSize: const Size(double.infinity, 56),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          Container(
+            width: 36, height: 36,
+            decoration: BoxDecoration(
+              color: AppTheme.primaryEmerald.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: AppTheme.primaryEmerald, size: 18),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontSize: 11, fontWeight: FontWeight.w600)),
+                Text(value, style: Theme.of(context).textTheme.titleMedium),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
