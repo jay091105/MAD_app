@@ -1,84 +1,211 @@
 # VisiScan
 
-VisiScan is a Flutter mobile app for scanning business cards, extracting text with OCR, and saving structured contact data per user.
+VisiScan is a Flutter app that converts business card photos into structured, searchable contacts.
 
-The project has two parts:
+It combines:
+- a Flutter mobile frontend
+- a Flask + EasyOCR backend API
+- Firebase services (Authentication, Firestore, Messaging)
 
-- Flutter app (frontend + Firebase Auth + Firestore)
-- Flask OCR API (backend + EasyOCR + Firebase token verification)
+## What VisiScan Does
 
-## Features
+- Authenticates users with Firebase Email/Password
+- Scans business cards from camera or gallery
+- Sends images to a protected OCR API with Firebase ID token
+- Extracts structured fields from OCR text
+- Lets users review and edit extracted data before saving
+- Stores contacts per user in Firestore
+- Supports search and saved-card archive views
+- Shows local notifications and supports FCM handling
+- Supports light and dark themes
 
-- Email/password authentication with Firebase
-- Business card capture from camera or gallery
-- OCR extraction through Flask API
-- Structured parsing from OCR text:
+## Core Features
+
+### Authentication and User Isolation
+- Firebase Authentication (login, registration, forgot password)
+- User-scoped data storage under each user document
+
+### Smart Card Scanning
+- Camera and gallery image input
+- Multipart image upload to backend endpoint
+
+### OCR and Structured Parsing
+- EasyOCR inference on backend
+- Multi-variant preprocessing pipeline:
+	- CLAHE grayscale
+	- original color
+	- adaptive threshold fallback
+- Smart resize before OCR for faster processing
+- Early-exit OCR strategy when enough text is detected
+- Regex-based extraction for key fields:
 	- shop/company name
-	- phone numbers
+	- phone numbers (Indian mobile format)
 	- email
 	- address
-	- other details
-- Save, edit, and delete scanned cards in Firestore
-- Search/archive UI for saved cards
-- Push and local notifications setup (Firebase Messaging + local notifications)
-- Light/dark theme support
+	- additional details
 
-## Project Structure
+### Review and Editable Results
+- Extracted fields are shown in editable form
+- Validation before save:
+	- phone number format
+	- email format
+- Save enabled only when meaningful data exists
 
-- lib/: Flutter app code (screens, services, models, config)
-- backend/: Flask OCR server
-- assets/: app images/fonts
-- android/, ios/, web/, windows/, macos/, linux/: platform runners
+### Contact Management
+- Save, update, and delete contacts
+- Firestore writes include timestamps and structured fields
+- Recent activity shown on dashboard
+
+### Search, Archive, and UX
+- Search screen for saved cards
+- Saved cards listing and detail view
+- Bottom navigation flow
+- Light/dark mode support
+
+### Notifications
+- Firebase Cloud Messaging initialization
+- Local "card saved" notification
+- Scheduled review reminder notification
+
+## Architecture
+
+```text
+Flutter App (UI + Auth + Firestore)
+						|
+						|  Bearer <Firebase ID token>
+						v
+Flask OCR API (EasyOCR + parsing)
+						|
+						v
+Firebase (Auth verification + Firestore + Messaging)
+```
+
+## Application Workflow
+
+1. User signs in with Firebase Authentication.
+2. User captures or selects a business card image.
+3. App calls POST /ocr with image + Firebase ID token.
+4. Backend verifies token, preprocesses image, runs OCR, and parses text.
+5. App displays extracted fields for user review/edit.
+6. User saves final data.
+7. Data is stored in Firestore at users/{uid}/scans/{scanId}.
 
 ## Tech Stack
 
-Frontend:
+### Frontend
+- Flutter (Dart 3)
+- Provider (state management)
+- Firebase SDKs:
+	- firebase_core
+	- firebase_auth
+	- cloud_firestore
+	- firebase_messaging
+- flutter_local_notifications
+- http
+- image_picker
+- shared_preferences
+- flutter_secure_storage
+- url_launcher
 
-- Flutter
-- Provider
-- Firebase Core, Auth, Firestore, Messaging
-- http, image_picker, url_launcher
-
-Backend:
-
-- Flask, flask-cors
+### Backend
+- Flask
+- flask-cors
 - EasyOCR
-- OpenCV, NumPy, Pillow
+- OpenCV
+- NumPy
+- Pillow
 - Firebase Admin SDK
 
-## Prerequisites
+## Project Structure
 
-Install before running:
+```text
+MAD_app/
+|-- lib/                    # Flutter application code
+|   |-- config/             # Theme, routes, constants
+|   |-- model/              # OCR and scan models
+|   |-- screens/            # Auth, dashboard, upload, card, saved, profile
+|   |-- services/           # Auth, Firestore, OCR API, notifications
+|   |-- widgets/            # Reusable UI widgets
+|   `-- main.dart
+|-- backend/                # Flask OCR API
+|   |-- app.py
+|   |-- requirements.txt
+|   |-- easyocr_models/
+|   `-- firebase_service_account.json
+|-- assets/                 # Images and fonts
+|-- android/, ios/, web/, windows/, macos/, linux/
+`-- README.md
+```
+
+## Firestore Data Shape
+
+Top-level collections:
+- users/{uid}
+
+Scans subcollection:
+- users/{uid}/scans/{scanId}
+
+Common scan fields:
+- title
+- text
+- rawText
+- shopName
+- personName
+- phones (array)
+- email
+- address
+- other (array)
+- imagePath
+- createdAt
+- updatedAt
+
+## API Contract
+
+Base URL example:
+- http://0.0.0.0:5000
+
+### Health Check
+- Method: GET
+- Path: /
+- Response: status JSON
+
+### OCR Endpoint (Protected)
+- Method: POST
+- Path: /ocr
+- Auth header: Authorization: Bearer <firebase_id_token>
+- Body: multipart/form-data
+	- image: uploaded business card image
+
+Success response includes:
+- text
+- parsed
+- word_count
+- variant
+- time_s
+- uid
+
+## Setup Guide
+
+## 1) Prerequisites
 
 - Flutter SDK (3.x)
-- Dart SDK (comes with Flutter)
-- Python 3.10+ recommended
-- Firebase project with Auth + Firestore + Cloud Messaging enabled
+- Python 3.10+
+- Firebase project with:
+	- Authentication (Email/Password)
+	- Cloud Firestore
+	- Cloud Messaging
 
-## Firebase Setup
+## 2) Firebase Configuration
 
-1. Create a Firebase project.
-2. Enable Authentication (Email/Password).
-3. Enable Cloud Firestore.
-4. Enable Cloud Messaging (for notifications).
-5. Android app:
-	 - Place google-services.json at android/app/google-services.json.
-6. Backend service account:
-	 - Download Firebase Admin service account JSON.
-	 - Save as backend/firebase_service_account.json.
+1. Add Android config file:
+	 - place google-services.json at android/app/google-services.json
+2. Download Firebase Admin service account JSON
+3. Save it as:
+	 - backend/firebase_service_account.json
 
-Important: The backend verifies Firebase ID tokens on protected OCR requests.
+## 3) Backend Setup (Flask OCR API)
 
-## Backend Setup (Flask OCR API)
-
-From project root:
-
-1. Go to backend folder.
-2. Create and activate a virtual environment.
-3. Install dependencies.
-4. Start the server.
-
-Example commands (PowerShell):
+PowerShell:
 
 ```powershell
 cd backend
@@ -88,79 +215,67 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Default backend URL: http://0.0.0.0:5000
+## 4) App Configuration
 
-Health check:
+Update backend URL in:
+- lib/config/constants.dart
 
-- GET / returns JSON status.
+Set AppConstants.baseApiUrl to your machine's LAN IP when testing on a physical phone.
 
-Protected OCR endpoint:
+Example:
+- http://192.168.x.x:5000
 
-- POST /ocr
-- Multipart form-data with image field name image
-- Requires header: Authorization: Bearer <firebase_id_token>
+Do not use localhost on a real device.
 
-## Flutter App Setup
-
-From project root:
+## 5) Run Flutter App
 
 ```powershell
 flutter pub get
 flutter run
 ```
 
-## Required App Configuration
-
-Update API base URL in lib/config/constants.dart:
-
-- AppConstants.baseApiUrl must point to your running backend.
-- For physical device testing, use your PC LAN IP, not localhost.
-
-Current value in code is a local network IP example.
-
-## Typical Flow
-
-1. User signs in.
-2. User opens scan screen and captures/selects card image.
-3. App uploads image to OCR backend with Firebase ID token.
-4. Backend runs OCR + structured parsing and returns results.
-5. User reviews details and saves card.
-6. Card is stored under users/{uid}/scans in Firestore.
-
-## Data Model Notes
-
-Saved scan documents include fields like:
-
-- title
-- text/rawText
-- shopName
-- personName
-- phones
-- email
-- address
-- other
-- createdAt, updatedAt
-
 ## Troubleshooting
 
-- 401 Unauthorized from /ocr:
-	- Ensure user is logged in.
-	- Ensure backend uses the correct Firebase service account.
-- Connection/timeouts from app:
-	- Confirm backend is running.
-	- Confirm AppConstants.baseApiUrl points to reachable LAN IP.
-	- Ensure phone and backend machine are on same network.
-- No OCR text detected:
-	- Try better lighting.
-	- Keep card flat and in focus.
-	- Avoid glare and motion blur.
+### 401 Unauthorized on /ocr
+- Ensure the user is logged in
+- Ensure Firebase service account JSON is valid in backend/
+- Ensure Authorization header is sent as Bearer token
 
-## Security Notes
+### Connection or Timeout Errors
+- Confirm backend server is running
+- Confirm base API URL is reachable from device
+- Confirm phone and backend machine are on the same Wi-Fi network
 
-- Do not commit real secrets in production.
-- Restrict Firestore rules and Firebase API access properly.
-- Treat backend/firebase_service_account.json as sensitive.
+### Empty or Weak OCR Output
+- Improve lighting and focus
+- Avoid glare and motion blur
+- Keep business card flat in frame
 
-## Current Status
+## Security Considerations
 
-README now reflects the implemented architecture and runtime flow in this repository, replacing the default Flutter template content.
+- Treat backend/firebase_service_account.json as sensitive
+- Do not commit real production secrets
+- Enforce strict Firestore rules
+- Use HTTPS and hardened deployment in production
+- Validate backend inputs and file upload handling
+
+## Current Limitations
+
+- Backend is designed for local/dev usage by default
+- OCR is currently configured with English reader only
+- OCR quality depends heavily on image quality
+- No full automated test suite for all app/backend flows
+
+## Roadmap Ideas
+
+- Better person-name extraction accuracy
+- Multi-language OCR support
+- Duplicate contact detection before save
+- Cloud-hosted backend with HTTPS
+- Contact export and sharing options
+
+## Author
+
+Jay Ariwala
+
+B.Tech IT Student | Machine Learning and AI Enthusiast
